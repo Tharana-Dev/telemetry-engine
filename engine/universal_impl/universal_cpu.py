@@ -1,20 +1,29 @@
-import psutil
+from syspulse.cpu import CPUSnapshot as dll_snap
 from engine.models import CpuSnapshot
+
 
 class UniversalCpuSampler:
     def __init__(self) -> None:
-        # Prime the internal baseline so the first reading isn't a fake 0.0
-        psutil.cpu_percent(interval=None)
+        self._sampler = dll_snap()
+        # Prime both GetSystemTimes and PDH baselines on startup
+        self._sampler.snapshot()
 
     def get_snapshot(self) -> CpuSnapshot:
-        # Get live usage percentage
-        usage = psutil.cpu_percent(interval=None)
-        
-        # Get live frequency
-        freq = psutil.cpu_freq()
-        current_mhz = int(freq.current) if freq else None
-        
-        return CpuSnapshot(
-            usage_pct=usage,
-            current_freq_mhz=current_mhz
-        )
+        try:
+            data = self._sampler.snapshot()
+            usage = round(data.usage_pct, 1) if data.usage_pct is not None else None
+            return CpuSnapshot(
+                usage_pct=usage,
+                current_freq_mhz=data.current_freq_mhz,
+            )
+        except (OSError, RuntimeError):
+            return CpuSnapshot(
+                usage_pct=None,
+                current_freq_mhz=None,
+            )
+
+    def close(self) -> None:
+        self._sampler.close()
+
+    def __del__(self) -> None:
+        self.close()
