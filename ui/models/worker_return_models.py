@@ -72,3 +72,18 @@ class NetworkWorkerSnapshot:
     rx_drops: int | None
     tx_drops: int | None
     total_bytes: int | None
+
+@dataclass(frozen=True, slots=True)
+class BatteryWorkerSnapshot:
+    present: bool = False
+    online: bool | None = None
+    status: str | None = None
+    capacity: float | None = None
+    power_watts: float | None = None
+    hours_left: float | None = None
+    health_percent: float | None = None
+    remaining_mwh: int | None = None
+    designed_mwh: int | None = None
+    full_charged_mwh: int | None = None
+    cycle_count: int | str | None = None
+    chemistry: str | None = None

@@ -25,6 +25,7 @@ from ui.pages.memory_page import MemoryPage
 from ui.pages.gpu_page import GpuPage
 from ui.pages.disk_page import DiskPage
 from ui.pages.network_page import NetworkPage
+from ui.pages.battery_page import BatteryPage
 
 
 class WelcomeWindow(QMainWindow):
@@ -76,6 +77,9 @@ class WelcomeWindow(QMainWindow):
 
         self.cpu_page = CpuPage(self)
         self.page_indices["cpu"] = self.page_stack.addWidget(self.cpu_page)
+
+        self.battery_page = BatteryPage(self)
+        self.page_indices["battery"] = self.page_stack.addWidget(self.battery_page)
 
         self.memory_page = MemoryPage(self)
         self.page_indices["memory"] = self.page_stack.addWidget(self.memory_page)
@@ -130,6 +134,7 @@ class WelcomeWindow(QMainWindow):
 
         self.dashboard_page.refresh_theme()
         self.cpu_page.refresh_theme()
+        self.battery_page.refresh_theme()
         self.memory_page.refresh_theme()
         self.gpu_page.refresh_theme()
         self.disk_page.refresh_theme()
@@ -154,6 +159,7 @@ class WelcomeWindow(QMainWindow):
             QApplication.quit()
 
     def closeEvent(self, event):
+        self.battery_page.closeEvent(event)
         self.notification_worker._stop_event.set()
         self.notification_thread.quit()
         self.notification_thread.wait(2000)

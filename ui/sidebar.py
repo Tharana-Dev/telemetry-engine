@@ -10,6 +10,7 @@ _SVGS = {
     "home": '<svg viewBox="0 0 24 24" fill="none" stroke="__COLOR__" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
     "dashboard": '<svg viewBox="0 0 24 24" fill="none" stroke="__COLOR__" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
     "cpu": '<svg viewBox="0 0 24 24" fill="none" stroke="__COLOR__" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>',
+    "battery": '<svg viewBox="0 0 24 24" fill="none" stroke="__COLOR__" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="18" height="12" rx="2"/><path d="M22 10v4"/></svg>',
     "memory": '<svg viewBox="0 0 24 24" fill="none" stroke="__COLOR__" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h20v8H2z"/><path d="M6 16v4M10 16v4M14 16v4M18 16v4"/><path d="M6 4v4M10 4v4M14 4v4M18 4v4"/></svg>',
     "gpu": '<svg viewBox="0 0 24 24" fill="none" stroke="__COLOR__" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="7" cy="12" r="3"/><circle cx="7" cy="12" r="1"/><path d="M12 10h6M12 14h6"/></svg>',
     "disk": '<svg viewBox="0 0 24 24" fill="none" stroke="__COLOR__" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M2 10h20"/><path d="M6 6h.01M6 14h.01"/></svg>',
@@ -124,7 +125,7 @@ class Sidebar(QWidget):
         layout.setSpacing(12)
 
         nav_items = [
-            ("home", "Home"), ("dashboard", "Overview"), ("cpu", "CPU"),
+            ("home", "Home"), ("dashboard", "Overview"), ("cpu", "CPU"),("battery", "Battery"),
             ("memory", "Memory"), ("gpu", "GPU"), ("disk", "Disk"), ("network", "Network"),("notifications", "Notifications")
         ]
 
