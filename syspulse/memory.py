@@ -1,6 +1,9 @@
+"""Windows native virtual memory telemetry extraction using kernel32."""
+
 import ctypes
 from ctypes import wintypes
 from dataclasses import dataclass
+from .utils import load_dll
 
 class _MEMORYSTATUSEX(ctypes.Structure):
     _fields_ = [
@@ -15,7 +18,7 @@ class _MEMORYSTATUSEX(ctypes.Structure):
         ("ullAvailExtendedVirtual", ctypes.c_uint64)
     ]
 
-_k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_k32 = load_dll("kernel32.dll")
 _fun = _k32.GlobalMemoryStatusEx
 _fun.argtypes = [ctypes.POINTER(_MEMORYSTATUSEX)]
 _fun.restype = wintypes.BOOL

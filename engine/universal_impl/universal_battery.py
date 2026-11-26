@@ -1,54 +1,48 @@
-from engine.models import BatterySnapshot
-import psutil
+from engine.models import BatterySnapshot as LegacyBatteryModel
+from syspulse.battery import BatteryData, BatterySnapshot
 
-try:
-    import wmi
-    HAS_WMI = True
-except ImportError:
-    HAS_WMI = False
 
 class UniversalBatterySampler:
-    def __init__(self):
-        self._health_percent = None
-        if HAS_WMI:
-            try:
-                # RESTORED: Target root\wmi for true battery health
-                c = wmi.WMI(namespace="root\\wmi")
-                
-                static_data = c.BatteryStaticData()
-                full_charge_data = c.BatteryFullChargedCapacity()
-                
-                if static_data and full_charge_data:
-                    design = getattr(static_data[0], 'DesignedCapacity', 0)
-                    full = getattr(full_charge_data[0], 'FullChargedCapacity', 0)
-                    
-                    if design and full and int(design) > 0:
-                        self._health_percent = min(round((int(full) / int(design)) * 100, 1), 100.0)
-            except Exception:
-                self._health_percent = None
+    """Drop-in replacement backed by native Win32 PowrProf + SetupAPI telemetry."""
 
-    def get_snapshot(self) -> BatterySnapshot | None:
-        battery = psutil.sensors_battery()
-        if battery is None:
+    def __init__(self) -> None:
+        self._sampler = BatterySnapshot()
+
+    def get_snapshot(self) -> LegacyBatteryModel | None:
+        data: BatteryData = self._sampler.snapshot()
+        if not data.present:
             return None
-            
-        if battery.power_plugged is True or battery.power_plugged is None:
-            online = True
-            status = "Full" if battery.percent == 100 else "Charging"
-        else:
-            online = False
+
+        # Accurate hardware status (fixes conservation mode false "Charging")
+        if data.charging:
+            status = "Charging"
+        elif data.discharging:
             status = "Discharging"
-            
-        hours_left = None
-        # FIX: Added `battery.secsleft is not None` to prevent TypeError crashes
-        if battery.secsleft is not None and battery.secsleft not in (-1, -2) and battery.secsleft >= 0:
-            hours_left = round(battery.secsleft / 3600, 2)
-            
-        return BatterySnapshot(
-            online=online,
-            status=status,
-            capacity=int(battery.percent),
-            power_watts=None,
-            hours_left=hours_left,
-            health_percent=self._health_percent
+        elif data.ac_online:
+            status = "Full" if (data.percent is not None and data.percent >= 99.0) else "Plugged In"
+        else:
+            status = "Idle"
+
+        hours_left = (
+            round(data.secs_left / 3600, 2)
+            if data.secs_left is not None and data.secs_left >= 0
+            else None
         )
+
+        power_watts = (
+            round(abs(data.rate_mw) / 1000, 2)
+            if data.rate_mw is not None
+            else None
+        )
+
+        return LegacyBatteryModel(
+            online=bool(data.ac_online),
+            status=status,
+            capacity=int(round(data.percent)) if data.percent is not None else 0,
+            power_watts=power_watts,
+            hours_left=hours_left,
+            health_percent=data.health_pct,
+        )
+
+    def close(self) -> None:
+        self._sampler.close()

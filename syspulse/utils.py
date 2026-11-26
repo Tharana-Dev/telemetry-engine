@@ -1,3 +1,5 @@
+"""Shared Win32 DLL loading and RAII handle management utilities."""
+
 import ctypes
 from ctypes import wintypes
 from functools import lru_cache

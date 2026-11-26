@@ -316,11 +316,11 @@ class CPUSnapshot:
     def __enter__(self) -> "CPUSnapshot":
         return self
 
-    def exit(self, exc_type, exc, tb) -> bool:
+    def __exit__(self, exc_type, exc, tb) -> bool:
         self.close()
         return False
 
-if __name__ == "main":
+if __name__ == "__main__":
     import time
     with CPUSnapshot() as snap:
         while True:
