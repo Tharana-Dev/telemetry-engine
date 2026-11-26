@@ -12,14 +12,22 @@ class CpuSnapshot:
     usage_pct: float | None
     current_freq_mhz: int | None = None  # <--- Live speed
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class BatterySnapshot:
-    online: bool | None
-    status: str | None
-    capacity: int | None
-    power_watts: float | None
-    hours_left: float | None
-    health_percent: float | None
+    """Immutable engine model representing battery charge, power, and health."""
+
+    online: bool | None = None
+    status: str | None = None
+    capacity: float | None = None
+    power_watts: float | None = None
+    hours_left: float | None = None
+    health_percent: float | None = None
+    remaining_mwh: int | None = None
+    designed_mwh: int | None = None
+    full_charged_mwh: int | None = None
+    cycle_count: int | str | None = None
+    chemistry: str | None = None
+
 
 @dataclass(frozen=True)
 class GpuInfo:
