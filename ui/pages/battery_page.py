@@ -84,21 +84,25 @@ class BatteryPage(QWidget):
         if not pending:
             return
 
-        for snapshot in pending:
-            if not snapshot.present:
-                self._charge_data.append(0.0)
-                self._power_data.append(0.0)
-                continue
+        valid_samples = [s for s in pending if s.present]
+        if not valid_samples:
+            self._charge_data.append(0.0)
+            self._power_data.append(0.0)
+        else:
+            charges = [s.capacity for s in valid_samples if s.capacity is not None]
+            watts = [s.power_watts for s in valid_samples if s.power_watts is not None]
 
-            charge = snapshot.capacity if snapshot.capacity is not None else 0.0
-            watts = snapshot.power_watts if snapshot.power_watts is not None else 0.0
-            self._charge_data.append(charge)
-            self._power_data.append(watts)
+            avg_charge = sum(charges) / len(charges) if charges else 0.0
+            avg_watts = sum(watts) / len(watts) if watts else 0.0
+
+            self._charge_data.append(round(avg_charge, 2))
+            self._power_data.append(round(avg_watts, 2))
 
         self._charge_data = self._charge_data[-600:]
         self._power_data = self._power_data[-600:]
 
         latest = pending[-1]
+
 
         if not latest.present:
             self._status_card.update_row("Status", "No Battery Detected")
@@ -129,14 +133,24 @@ class BatteryPage(QWidget):
                     "Power Source", "AC Adapter" if latest.online else "Battery"
                 )
 
-            watts_str = (
-                f"{latest.power_watts:.2f} W"
-                if latest.power_watts is not None
-                else "N/A"
-            )
+            if latest.power_watts is not None:
+                if latest.online and latest.power_watts == 0.0:
+                    watts_str = "0.00 W (Wall Power)"
+                else:
+                    watts_str = f"{latest.power_watts:.2f} W"
+            else:
+                watts_str = "N/A"
+
             self._status_card.update_row("Power Rate", watts_str)
             self._status_card.update_row(
-                "Time Remaining", _format_hours_left(latest.hours_left)
+                "Time Remaining",
+                _format_hours_left(
+                    latest.hours_left,
+                    latest.online,
+                    latest.status,
+                    latest.remaining_mwh,
+                    latest.power_watts,
+                ),
             )
 
             # Health & Specs card
@@ -184,7 +198,7 @@ class BatteryPage(QWidget):
         if not self.thread.isRunning():
             self.worker._stop_event.clear()
             self.thread.start()
-            self.timer.start(16)
+            self.timer.start(1000)
 
     def hideEvent(self, event):
         super().hideEvent(event)

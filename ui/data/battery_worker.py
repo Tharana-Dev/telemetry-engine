@@ -29,8 +29,10 @@ class BatteryWorker(QObject):
         # Initial warm-up read
         self._data.get_battery_snapshot()
 
-        # Use Event.wait(1.0) instead of time.sleep(1.0) so stop_event wakes it immediately
-        while not self._stop_event.wait(1.0):
+        # Poll 4 times per second (250ms)
+        while not self._stop_event.wait(0.25):
+            battery = self._data.get_battery_snapshot()
+
             battery = self._data.get_battery_snapshot()
 
             if battery is None:
