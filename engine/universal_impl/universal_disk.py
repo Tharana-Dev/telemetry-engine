@@ -1,15 +1,17 @@
 import os
-import time
 import psutil
 
+from syspulse.disk_io import DiskMonitor
 from engine.models import DiskIOSnapshot, DiskSpaceSnapshot
+
 
 class UniversalDiskSampler:
     def __init__(self) -> None:
         self.root_path = os.path.abspath(os.sep)
-        self._last_io_stats = None
-        self._last_time: float | None = None
-    
+        self._io_sampler = DiskMonitor()
+        # Prime PDH baseline on startup
+        self._io_sampler.get_io_snapshot()
+
     def get_space_snapshot(self) -> DiskSpaceSnapshot:
         try:
             usage = psutil.disk_usage(self.root_path)
@@ -24,51 +26,28 @@ class UniversalDiskSampler:
                 total_bytes=None,
                 used_bytes=None,
                 free_bytes=None,
-                percent=None
+                percent=None,
             )
-    
+
     def get_io_snapshot(self) -> None | list[DiskIOSnapshot]:
-        current_time = time.monotonic()
-        
         try:
-            current_stats = psutil.disk_io_counters(perdisk=True)
-        except Exception:
+            data = self._io_sampler.get_io_snapshot()
+        except (OSError, RuntimeError):
             return None
 
-        if self._last_io_stats is None:
-            self._last_io_stats = current_stats
-            self._last_time = current_time
-            return []
-        
-        if not current_stats:
-            return None
-
-        duration = current_time - self._last_time
-        snapshots = []
-
-        if duration <= 0:
+        if data is None or not data.read_bps or not data.write_bps:
             return []
 
-        for name, current in current_stats.items():
-            if name not in self._last_io_stats:
-                continue
-                
-            previous = self._last_io_stats[name]
+        return [
+            DiskIOSnapshot(
+                device=data.primary_disk,
+                read_bps=data.read_bps[0],
+                write_bps=data.write_bps[0],
+            )
+        ]
 
-            # FIX: Use max(0, ...) to clamp negative deltas (drive reset) to 0
-            read_delta = max(0, current.read_bytes - previous.read_bytes)
-            write_delta = max(0, current.write_bytes - previous.write_bytes)
+    def close(self) -> None:
+        self._io_sampler.close()
 
-            read_bps = read_delta / duration
-            write_bps = write_delta / duration
-
-            snapshots.append(DiskIOSnapshot(
-                device=name,
-                read_bps=read_bps,
-                write_bps=write_bps
-            ))
-
-        self._last_io_stats = current_stats
-        self._last_time = current_time
-
-        return snapshots
+    def __del__(self) -> None:
+        self.close()
