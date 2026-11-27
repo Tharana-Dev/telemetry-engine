@@ -69,11 +69,11 @@ class PsutilCollector(BaseSystemCollector):
             self._network_init_error = e
             logger.error(f"Initialization failed for Universal Network sampler: {e}")
 
-    def _call(self, name, sampler, init_error, method_name):
+    def _call(self, name, sampler, init_error, method_name, *args, **kwargs):
         if sampler is None:
             return None
         try:
-            result = getattr(sampler, method_name)()
+            result = getattr(sampler, method_name)(*args, **kwargs)
             self._runtime_errors.pop(name, None)
             return result
         except Exception as e:
@@ -128,8 +128,8 @@ class PsutilCollector(BaseSystemCollector):
     def get_disk_io_snapshot(self) -> list[DiskIOSnapshot]:
         return self._call("disk", self.disk_sampler, self._disk_init_error, "get_io_snapshot")
 
-    def get_disk_space_snapshot(self) -> DiskSpaceSnapshot:
-        return self._call("disk", self.disk_sampler, self._disk_init_error, "get_space_snapshot")
+    def get_disk_space_snapshot(self, path: str | None = None) -> DiskSpaceSnapshot:
+        return self._call("disk", self.disk_sampler, self._disk_init_error, "get_space_snapshot", path)
 
     def get_network_snapshot(self) -> list[NetworkSnapshot]:
         return self._call("network", self.network_sampler, self._network_init_error, "get_network_snapshot")

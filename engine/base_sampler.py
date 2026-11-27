@@ -23,7 +23,7 @@ class BaseSystemCollector(ABC):
         ...
     
     @abstractmethod
-    def get_disk_space_snapshot(self) -> DiskSpaceSnapshot: 
+    def get_disk_space_snapshot(self, path: str | None = None) -> DiskSpaceSnapshot: 
         ...
     
     @abstractmethod

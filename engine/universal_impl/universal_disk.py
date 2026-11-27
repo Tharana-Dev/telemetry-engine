@@ -1,6 +1,6 @@
 import os
-import psutil
 
+from syspulse.disk import disk_usage
 from syspulse.disk_io import DiskMonitor
 from engine.models import DiskIOSnapshot, DiskSpaceSnapshot
 
@@ -12,16 +12,21 @@ class UniversalDiskSampler:
         # Prime PDH baseline on startup
         self._io_sampler.get_io_snapshot()
 
-    def get_space_snapshot(self) -> DiskSpaceSnapshot:
+    def get_space_snapshot(self, path: str | None = None) -> DiskSpaceSnapshot:
+        target = path or self.root_path
+        # Ensure bare drive letters like "C:" or "E:" have a trailing backslash for GetDiskFreeSpaceExW
+        if len(target) == 2 and target[1] == ":":
+            target = f"{target}\\"
+
         try:
-            usage = psutil.disk_usage(self.root_path)
+            usage = disk_usage(target)
             return DiskSpaceSnapshot(
-                total_bytes=usage.total,
-                used_bytes=usage.used,
-                free_bytes=usage.free,
-                percent=round((usage.used / usage.total) * 100, 1) if usage.total > 0 else 0.0,
+                total_bytes=usage["total"],
+                used_bytes=usage["used"],
+                free_bytes=usage["free"],
+                percent=round(usage["percent"], 1),
             )
-        except (FileNotFoundError, PermissionError):
+        except OSError:
             return DiskSpaceSnapshot(
                 total_bytes=None,
                 used_bytes=None,
@@ -38,12 +43,14 @@ class UniversalDiskSampler:
         if data is None or not data.read_bps or not data.write_bps:
             return []
 
+        drives = [data.primary_disk, *(data.other_disks or [])]
         return [
             DiskIOSnapshot(
-                device=data.primary_disk,
-                read_bps=data.read_bps[0],
-                write_bps=data.write_bps[0],
+                device=drive,
+                read_bps=r_bps,
+                write_bps=w_bps,
             )
+            for drive, r_bps, w_bps in zip(drives, data.read_bps, data.write_bps)
         ]
 
     def close(self) -> None:

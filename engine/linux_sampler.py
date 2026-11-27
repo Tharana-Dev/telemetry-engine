@@ -71,11 +71,11 @@ class LinuxCollector(BaseSystemCollector):
             self._network_init_error = e
             logger.error(f"Initialization failed for Network sampler: {e}")
 
-    def _call(self, name, sampler, init_error, method_name):
+    def _call(self, name, sampler, init_error, method_name, *args, **kwargs):
         if sampler is None:
            return None
         try:
-            result =  getattr(sampler, method_name)()
+            result = getattr(sampler, method_name)(*args, **kwargs)
             self._runtime_errors.pop(name, None)
             return result
         except Exception as e:
@@ -91,6 +91,7 @@ class LinuxCollector(BaseSystemCollector):
                 
             self._runtime_errors[name] = e
             return None
+
     
     def sampler_status(self) -> dict[str, BaseException | None]:
         """Per-sampler init status: None = healthy, exception = failed.
@@ -124,7 +125,9 @@ class LinuxCollector(BaseSystemCollector):
     def get_disk_io_snapshot(self):
         return self._call("disk", self.disk_sampler, self._disk_init_error, "get_io_snapshot")
 
-    def get_disk_space_snapshot(self):
+    def get_disk_space_snapshot(self, path: str | None = None):
+        if path is not None:
+            return self._call("disk", self.disk_sampler, self._disk_init_error, "get_space_snapshot", path)
         return self._call("disk", self.disk_sampler, self._disk_init_error, "get_space_snapshot")
 
     def get_network_snapshot(self):
