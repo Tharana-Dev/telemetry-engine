@@ -1,69 +1,47 @@
-import time
-import psutil
-
 from engine.models import NetworkSnapshot
+from syspulse.net_types import NetConst
+from syspulse.network import NetworkMonitor
+
 
 class UniversalNetworkSampler:
     def __init__(self) -> None:
-        self._last_net_stats = None
-        self._last_time: float | None = None
+        self._monitor = NetworkMonitor()
+        self._primed = False
 
     def get_network_snapshot(self) -> list[NetworkSnapshot] | None:
-        current_time = time.monotonic()
-        
         try:
-            current_stats = psutil.net_io_counters(pernic=True)
-            if_stats = psutil.net_if_stats()
+            raw_snapshots = self._monitor.snapshot()
         except Exception:
             return None
 
-        # No interfaces at all -> genuinely no network hardware.
-        if not current_stats:
+        if not raw_snapshots:
             return None
 
-        # First run: prime the baseline and return empty.
-        if self._last_net_stats is None:
-            self._last_net_stats = current_stats
-            self._last_time = current_time
+        if not self._primed:
+            self._primed = True
             return []
 
-        duration = current_time - self._last_time
-        if duration <= 0:
-            return []
+        return [
+            NetworkSnapshot(
+                interface=snap.interface,
+                status="CONNECTED" if snap.status == NetConst.IfOperStatus.UP else "DISCONNECTED",
+                timestamp=snap.timestamp,
+                download_bps=snap.download_bps,
+                upload_bps=snap.upload_bps,
+                rx_bytes=snap.rx_bytes,
+                tx_bytes=snap.tx_bytes,
+                rx_packets=snap.rx_packets,
+                tx_packets=snap.tx_packets,
+                latency_ms=snap.latency_ms,
+                jitter_ms=snap.jitter_ms,
+                packet_loss_pct=snap.packet_loss_pct,
+                rx_errors=snap.rx_errors,
+                tx_errors=snap.tx_errors,
+                rx_drops=snap.rx_drops,
+                tx_drops=snap.tx_drops,
+            )
+            for snap in raw_snapshots
+        ]
 
-        snapshots = []
-
-        for name, current in current_stats.items():
-            # Filter out virtual and loopback adapters
-            bad_keywords = ["loopback", "vethernet", "virtual", "wsl", "pseudo", "bluetooth"]
-            if name.lower() == "lo" or any(bad in name.lower() for bad in bad_keywords):
-                continue
-
-            if name not in self._last_net_stats:
-                continue
-
-            # Check physical link state
-            status = "CONNECTED" if (name in if_stats and if_stats[name].isup) else "DISCONNECTED"
-
-            old = self._last_net_stats[name]
-
-            down_delta = max(0, current.bytes_recv - old.bytes_recv)
-            up_delta = max(0, current.bytes_sent - old.bytes_sent)
-
-            snapshots.append(NetworkSnapshot(
-                interface=name,
-                status=status,
-                download_bps=down_delta / duration,
-                upload_bps=up_delta / duration,
-                rx_errors=current.errin,
-                tx_errors=current.errout,
-                rx_drops=current.dropin,
-                tx_drops=current.dropout,
-                total_bytes=current.bytes_recv + current.bytes_sent
-            ))
-
-        self._last_net_stats = current_stats
-        self._last_time = current_time
-
-        # If we have valid interfaces (even if they are disconnected), return them.
-        return snapshots if snapshots else None
+    def close(self) -> None:
+        self._monitor.close()

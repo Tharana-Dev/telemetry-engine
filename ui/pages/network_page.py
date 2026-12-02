@@ -1,10 +1,19 @@
-from PySide6.QtCore import QThread, QTimer, Qt
+from PySide6.QtCore import QThread, QTimer
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ui.data.network_worker import NetworkWorker, NetworkWorkerSnapshot
-from ui.widgets.stat_card import StatCard
+from ui.personalization import current_theme
+from ui.theme import ThemeFonts
 from ui.widgets.live_graph import LiveGraph
+from ui.widgets.stat_card import StatCard
 
 
 class NetworkPage(QWidget):
@@ -12,8 +21,23 @@ class NetworkPage(QWidget):
         super().__init__(parent)
 
         self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(32, 32, 32, 32)
-        self._layout.setSpacing(20)
+        self._layout.setContentsMargins(32, 24, 32, 24)
+        self._layout.setSpacing(16)
+
+        # 0. Header / Adapter Selector
+        self._header_layout = QHBoxLayout()
+        self._header_layout.setSpacing(12)
+
+        self._adapter_label = QLabel("ADAPTER", self)
+        self._adapter_combo = QComboBox(self)
+        self._adapter_combo.setMinimumWidth(220)
+        self._adapter_combo.addItem("Auto (Active)", userData=None)
+        self._adapter_combo.currentIndexChanged.connect(self._on_adapter_changed)
+
+        self._header_layout.addWidget(self._adapter_label)
+        self._header_layout.addWidget(self._adapter_combo)
+        self._header_layout.addStretch()
+        self._layout.addLayout(self._header_layout)
 
         # 1. Graphs
         self._graph_layout = QHBoxLayout()
@@ -25,25 +49,48 @@ class NetworkPage(QWidget):
         self._graph_layout.addWidget(self._down_graph)
         self._graph_layout.addWidget(self._up_graph)
 
-        # 2. Stat Cards
-        self._stats_layout = QHBoxLayout()
-        self._stats_layout.setSpacing(20)
+        self._down_graph.setMinimumHeight(180)
+        self._up_graph.setMinimumHeight(180)
 
-        self._info_card = StatCard("Connection", ["Interface", "Status"])
-        self._traffic_card = StatCard("Live Traffic", ["Download", "Upload", "Total Data"])
-        self._quality_card = StatCard("Link Quality", ["RX Errors", "TX Errors", "RX Drops", "TX Drops"])
 
-        self._stats_layout.addWidget(self._info_card)
-        self._stats_layout.addWidget(self._traffic_card)
-        self._stats_layout.addWidget(self._quality_card)
+        # 2. Stat Cards (2x2 Grid — includes reserved IP/MAC slots)
+        self._stats_grid = QGridLayout()
+        self._stats_grid.setSpacing(16)
+
+        self._info_card = StatCard(
+            "Connection",
+            ["Interface", "Status", "Device IP", "Device MAC", "Router IP", "Router MAC"],
+        )
+        self._traffic_card = StatCard(
+            "Live Traffic",
+            ["Download", "Upload", "RX / TX Data", "Total Data"],
+        )
+        self._quality_card = StatCard(
+            "Link Quality",
+            ["Latency", "Jitter", "Packet Loss", "Packets (RX / TX)"],
+        )
+        self._health_card = StatCard(
+            "Interface Health",
+            ["RX Errors", "TX Errors", "RX Drops", "TX Drops"],
+        )
+
+        # Hide reserved IP/MAC rows until their collector emits values
+        for reserved_key in ("Device IP", "Device MAC", "Router IP", "Router MAC"):
+            self._info_card.set_row_visible(reserved_key, False)
+
+        self._stats_grid.addWidget(self._info_card, 0, 0)
+        self._stats_grid.addWidget(self._traffic_card, 0, 1)
+        self._stats_grid.addWidget(self._quality_card, 1, 0)
+        self._stats_grid.addWidget(self._health_card, 1, 1)
 
         self._layout.addLayout(self._graph_layout, stretch=3)
-        self._layout.addLayout(self._stats_layout, stretch=2)
+        self._layout.addLayout(self._stats_grid, stretch=3)
 
         # 3. Data & Threading
-        self._down_data = []
-        self._up_data = []
-        self._latest_snapshot = None
+        self._down_data: list[float] = []
+        self._up_data: list[float] = []
+        self._latest_snapshot: NetworkWorkerSnapshot | None = None
+        self._known_interfaces: list[str] = []
 
         self.thread = QThread()
         self.worker = NetworkWorker()
@@ -58,16 +105,97 @@ class NetworkPage(QWidget):
         self.card_timer = QTimer()
         self.card_timer.timeout.connect(self.update_cards)
 
+        self._style_header()
+
+    def _style_header(self):
+        theme = current_theme()
+        self._adapter_label.setStyleSheet(
+            f"color: {theme.highlight};"
+            f"font-size: {ThemeFonts.SIZE_BODY}px;"
+            "font-weight: 800;"
+            "letter-spacing: 1px;"
+            "border: none;"
+        )
+        self._adapter_combo.setStyleSheet(f"""
+            QComboBox {{
+                background-color: {theme.surface};
+                color: {theme.text};
+                border: 1px solid {theme.border};
+                border-radius: 8px;
+                padding: 6px 12px;
+                font-family: {ThemeFonts.FAMILY_MONO};
+                font-size: {ThemeFonts.SIZE_BODY}px;
+                font-weight: 700;
+            }}
+            QComboBox:hover {{
+                border: 1px solid {theme.highlight};
+            }}
+            QComboBox::drop-down {{
+                border: none;
+                width: 24px;
+            }}
+            QComboBox QAbstractItemView {{
+                background-color: {theme.surface};
+                color: {theme.text};
+                border: 1px solid {theme.highlight};
+                selection-background-color: {theme.highlight};
+                selection-color: {theme.bg};
+            }}
+        """)
+
+    def _on_adapter_changed(self):
+        self._down_data.clear()
+        self._up_data.clear()
+        self._down_graph.set_data([0.0])
+        self._up_graph.set_data([0.0])
+        self._latest_snapshot = None
+
+    def _sync_combo_items(self, batch: list[NetworkWorkerSnapshot]):
+        names = [s.interface for s in batch if s.interface]
+        if names == self._known_interfaces:
+            return
+        self._known_interfaces = names
+        current_selection = self._adapter_combo.currentData()
+
+        self._adapter_combo.blockSignals(True)
+        self._adapter_combo.clear()
+        self._adapter_combo.addItem("Auto (Active)", userData=None)
+        for name in names:
+            label = "Wi-Fi" if "wi-fi" in name.lower() else name
+            self._adapter_combo.addItem(label, userData=name)
+
+        idx = self._adapter_combo.findData(current_selection)
+        self._adapter_combo.setCurrentIndex(idx if idx >= 0 else 0)
+        self._adapter_combo.blockSignals(False)
+
+    def _select_snapshot(self, batch: list[NetworkWorkerSnapshot]) -> NetworkWorkerSnapshot | None:
+        if not batch:
+            return None
+        selected_iface = self._adapter_combo.currentData()
+        if selected_iface:
+            for item in batch:
+                if item.interface == selected_iface:
+                    return item
+        connected = [n for n in batch if n.status == "CONNECTED"]
+        if connected:
+            return max(connected, key=lambda x: (x.download_bps or 0) + (x.upload_bps or 0))
+        return batch[0]
+
     def update_graphs(self):
-        pending = self.worker.drain_pending_snapshots()
-        if not pending:
+        pending_batches = self.worker.drain_pending_snapshots()
+        if not pending_batches:
             return
 
-        self._latest_snapshot = pending[-1]
+        self._sync_combo_items(pending_batches[-1])
 
-        for snapshot in pending:
-            down_mbps = (snapshot.download_bps / 1_000_000) if snapshot.download_bps else 0.0
-            up_mbps = (snapshot.upload_bps / 1_000_000) if snapshot.upload_bps else 0.0
+        for batch in pending_batches:
+            snap = self._select_snapshot(batch)
+            if not snap:
+                continue
+            self._latest_snapshot = snap
+
+            down_mbps = (snap.download_bps / 1_000_000) if snap.download_bps else 0.0
+            up_mbps = (snap.upload_bps / 1_000_000) if snap.upload_bps else 0.0
 
             self._down_data.append(down_mbps)
             self._up_data.append(up_mbps)
@@ -85,11 +213,11 @@ class NetworkPage(QWidget):
         self._up_graph.set_data(self._up_data)
 
     def update_cards(self):
-        if not self._latest_snapshot:
+        latest = self._latest_snapshot
+        if not latest:
             return
 
-        latest = self._latest_snapshot
-
+        # --- Card 1: Connection (+ auto-showing IP/MAC slots when populated) ---
         if latest.interface:
             iface = "Wi-Fi" if "wi-fi" in latest.interface.lower() else latest.interface
             self._info_card.update_row("Interface", iface)
@@ -102,21 +230,77 @@ class NetworkPage(QWidget):
         else:
             self._info_card.update_row("Status", "--")
 
+        for key, val in (
+            ("Device IP", latest.device_ip),
+            ("Device MAC", latest.device_mac),
+            ("Router IP", latest.router_ip),
+            ("Router MAC", latest.router_mac),
+        ):
+            self._info_card.set_row_visible(key, val is not None)
+            if val is not None:
+                self._info_card.update_row(key, val)
+
+        # --- Card 2: Live Traffic ---
         self._traffic_card.update_row("Download", self._format_bits(latest.download_bps))
         self._traffic_card.update_row("Upload", self._format_bits(latest.upload_bps))
 
-        if latest.total_bytes is not None:
-            self._traffic_card.update_row("Total Data", self._format_bytes(latest.total_bytes))
-        else:
-            self._traffic_card.update_row("Total Data", "--")
+        has_rx_tx = latest.rx_bytes is not None or latest.tx_bytes is not None
+        self._traffic_card.set_row_visible("RX / TX Data", has_rx_tx)
+        if has_rx_tx:
+            rx_tx = f"{self._format_bytes(latest.rx_bytes)} / {self._format_bytes(latest.tx_bytes)}"
+            self._traffic_card.update_row("RX / TX Data", rx_tx)
 
+        self._traffic_card.update_row(
+            "Total Data",
+            self._format_bytes(latest.total_bytes) if latest.total_bytes is not None else "--",
+        )
+
+        # --- Card 3: Link Quality (auto-hides None rows on Linux / DOWN adapters) ---
+        self._quality_card.set_row_visible("Latency", latest.latency_ms is not None)
+        if latest.latency_ms is not None:
+            lat_color = (
+                "#00ff00" if latest.latency_ms < 60
+                else ("#ffaa00" if latest.latency_ms < 150 else "#ff4444")
+            )
+            self._quality_card.update_row("Latency", f"{latest.latency_ms:.1f} ms", lat_color)
+
+        self._quality_card.set_row_visible("Jitter", latest.jitter_ms is not None)
+        if latest.jitter_ms is not None:
+            jit_color = (
+                "#00ff00" if latest.jitter_ms < 20
+                else ("#ffaa00" if latest.jitter_ms < 50 else "#ff4444")
+            )
+            self._quality_card.update_row("Jitter", f"{latest.jitter_ms:.1f} ms", jit_color)
+
+        self._quality_card.set_row_visible("Packet Loss", latest.packet_loss_pct is not None)
+        if latest.packet_loss_pct is not None:
+            loss_color = (
+                "#00ff00" if latest.packet_loss_pct == 0
+                else ("#ffaa00" if latest.packet_loss_pct < 5 else "#ff4444")
+            )
+            self._quality_card.update_row("Packet Loss", f"{latest.packet_loss_pct:.1f}%", loss_color)
+
+        has_pkts = latest.rx_packets is not None or latest.tx_packets is not None
+        self._quality_card.set_row_visible("Packets (RX / TX)", has_pkts)
+        if has_pkts:
+            pkts = f"{(latest.rx_packets or 0):,} / {(latest.tx_packets or 0):,}"
+            self._quality_card.update_row("Packets (RX / TX)", pkts)
+
+        # Hide the entire Link Quality card if none of its 4 metrics are available
+        has_any_quality = any(
+            v is not None
+            for v in (latest.latency_ms, latest.jitter_ms, latest.packet_loss_pct, latest.rx_packets, latest.tx_packets)
+        )
+        self._quality_card.setVisible(has_any_quality)
+
+        # --- Card 4: Interface Health ---
         def err_str(val): return str(val) if val is not None else "0"
         def err_color(val): return "#ff4444" if val and val > 0 else "#00ff00"
 
-        self._quality_card.update_row("RX Errors", err_str(latest.rx_errors), err_color(latest.rx_errors))
-        self._quality_card.update_row("TX Errors", err_str(latest.tx_errors), err_color(latest.tx_errors))
-        self._quality_card.update_row("RX Drops", err_str(latest.rx_drops), err_color(latest.rx_drops))
-        self._quality_card.update_row("TX Drops", err_str(latest.tx_drops), err_color(latest.tx_drops))
+        self._health_card.update_row("RX Errors", err_str(latest.rx_errors), err_color(latest.rx_errors))
+        self._health_card.update_row("TX Errors", err_str(latest.tx_errors), err_color(latest.tx_errors))
+        self._health_card.update_row("RX Drops", err_str(latest.rx_drops), err_color(latest.rx_drops))
+        self._health_card.update_row("TX Drops", err_str(latest.tx_drops), err_color(latest.tx_drops))
 
     def _format_bits(self, bits_per_sec: float | None) -> str:
         if bits_per_sec is None or bits_per_sec == 0:
@@ -155,24 +339,27 @@ class NetworkPage(QWidget):
         self.graph_timer.stop()
         self.card_timer.stop()
 
-        if hasattr(self, 'worker') and self.worker:
+        if hasattr(self, "worker") and self.worker:
             self.worker._stop_event.set()
-        if hasattr(self, 'thread') and self.thread.isRunning():
+        if hasattr(self, "thread") and self.thread.isRunning():
             self.thread.quit()
             self.thread.wait()
 
     def closeEvent(self, event: QCloseEvent):
         self.graph_timer.stop()
         self.card_timer.stop()
-        if hasattr(self, 'worker') and self.worker:
-            self.worker._stop_event.set()
-        if hasattr(self, 'thread') and self.thread.isRunning():
+        if hasattr(self, "worker") and self.worker:
+            self.worker.shutdown()
+        if hasattr(self, "thread") and self.thread.isRunning():
+            self.thread.quit()
             self.thread.wait(2000)
         super().closeEvent(event)
 
     def refresh_theme(self):
+        self._style_header()
         self._down_graph.refresh_theme()
         self._up_graph.refresh_theme()
         self._info_card.refresh_theme()
         self._traffic_card.refresh_theme()
         self._quality_card.refresh_theme()
+        self._health_card.refresh_theme()

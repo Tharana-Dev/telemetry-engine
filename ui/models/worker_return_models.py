@@ -63,15 +63,27 @@ class MemoryWorkerSnapshot:
 
 @dataclass(frozen=True)
 class NetworkWorkerSnapshot:
-    interface: str | None
-    status: str | None
-    download_bps: float | None
-    upload_bps: float | None
-    rx_errors: int | None
-    tx_errors: int | None
-    rx_drops: int | None
-    tx_drops: int | None
-    total_bytes: int | None
+    interface: str | None = None
+    status: str | None = None
+    download_bps: float | None = None
+    upload_bps: float | None = None
+    rx_bytes: int | None = None
+    tx_bytes: int | None = None
+    rx_packets: int | None = None
+    tx_packets: int | None = None
+    total_bytes: int | None = None
+    latency_ms: float | None = None
+    jitter_ms: float | None = None
+    packet_loss_pct: float | None = None
+    rx_errors: int | None = None
+    tx_errors: int | None = None
+    rx_drops: int | None = None
+    tx_drops: int | None = None
+    # Reserved for upcoming IP/MAC collector
+    device_ip: str | None = None
+    device_mac: str | None = None
+    router_ip: str | None = None
+    router_mac: str | None = None
 
 @dataclass(frozen=True, slots=True)
 class BatteryWorkerSnapshot:

@@ -1,31 +1,35 @@
 import ctypes
 import os
 import sys
-from ui.pages.notification_page import NotificationPage
-from ui.data.notification_worker import NotificationWorker
-from PySide6.QtCore import QThread
 
-from PySide6.QtCore import Signal, Qt
+from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
-    QApplication, QHBoxLayout, QMainWindow, QWidget, QStackedWidget
+    QApplication,
+    QHBoxLayout,
+    QMainWindow,
+    QStackedWidget,
+    QWidget,
 )
 
-# UI Components
-from ui.sidebar import Sidebar
+from ui.data.notification_worker import NotificationWorker
 from ui.identity_panel import IdentityPanel
 from ui.launchpad_panel import LaunchpadPanel
-from ui.personalization import personalization
-from ui.system_probe import GetData
-from ui.theme import StyleSheets
+from ui.pages.battery_page import BatteryPage
+from ui.pages.cpu_page import CpuPage
 
 # Pages
 from ui.pages.dashboard_page import DashboardPage
-from ui.pages.cpu_page import CpuPage
-from ui.pages.memory_page import MemoryPage
-from ui.pages.gpu_page import GpuPage
 from ui.pages.disk_page import DiskPage
+from ui.pages.gpu_page import GpuPage
+from ui.pages.memory_page import MemoryPage
 from ui.pages.network_page import NetworkPage
-from ui.pages.battery_page import BatteryPage
+from ui.pages.notification_page import NotificationPage
+from ui.personalization import personalization
+
+# UI Components
+from ui.sidebar import Sidebar
+from ui.system_probe import GetData
+from ui.theme import StyleSheets
 
 
 class WelcomeWindow(QMainWindow):
@@ -34,7 +38,7 @@ class WelcomeWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Telemetry Mission Control")
-        self.setMinimumSize(1100, 700)
+        self.setMinimumSize(1100, 820)
         self.setStyleSheet(StyleSheets.get_main_stylesheet())
 
         self.profile = GetData().collect()

@@ -79,14 +79,35 @@ class DiskSpaceSnapshot:
     free_bytes: int | None
     percent: float | None        
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class NetworkSnapshot:
-    interface: str | None
-    status: str | None
-    download_bps: float | None
-    upload_bps: float | None
-    rx_errors: int | None
-    tx_errors: int | None
-    rx_drops: int | None
-    tx_drops: int | None
-    total_bytes: int | None
+    # 1. Core Metadata
+    interface: str
+    status: str | None = None
+    timestamp: float | None = None
+
+    # 2. Throughput Rates (bits per second)
+    download_bps: float | None = None
+    upload_bps: float | None = None
+
+    # 3. Cumulative Counters (bytes/packets)
+    rx_bytes: int | None = None
+    tx_bytes: int | None = None
+    rx_packets: int | None = None
+    tx_packets: int | None = None
+    total_bytes: int | None = None
+
+    # 4. Connection Quality (None = timeout/unreachable/unsupported)
+    latency_ms: float | None = None
+    jitter_ms: float | None = None
+    packet_loss_pct: float | None = None
+
+    # 5. Interface Health
+    rx_errors: int | None = None
+    tx_errors: int | None = None
+    rx_drops: int | None = None
+    tx_drops: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.total_bytes is None and (self.rx_bytes is not None or self.tx_bytes is not None):
+            object.__setattr__(self, "total_bytes", (self.rx_bytes or 0) + (self.tx_bytes or 0))

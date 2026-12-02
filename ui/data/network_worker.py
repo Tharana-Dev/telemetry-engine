@@ -1,19 +1,20 @@
+import sys
 import threading
 import time
 from collections import deque
-from ui.models.worker_return_models import NetworkWorkerSnapshot
 from PySide6.QtCore import QObject, Signal
+from ui.models.worker_return_models import NetworkWorkerSnapshot
 from ui.models.get_sampler import get_sampler
 from engine.logger import logger
+
 
 class NetworkWorker(QObject):
     finished = Signal()
 
     def __init__(self):
         super().__init__()
-        
         self._stop_event = threading.Event()
-        self._data_queue = deque(maxlen=600)
+        self._data_queue: deque[list[NetworkWorkerSnapshot]] = deque(maxlen=600)
 
         try:
             self._data = get_sampler()
@@ -26,45 +27,55 @@ class NetworkWorker(QObject):
             self.finished.emit()
             return
 
-        time.sleep(1.0)
+        # Prime initial delta counters
         self._data.get_network_snapshot()
-        time.sleep(0.1)
+        time.sleep(0.2)
+
+        # LinuxNetworkSampler returns bytes/sec; syspulse returns bits/sec
+        scale = 8.0 if sys.platform.startswith("linux") else 1.0
 
         while not self._stop_event.is_set():
             net_list = self._data.get_network_snapshot()
-            
-            active_net = None
+
             if net_list:
-                connected_nets = [n for n in net_list if n.status == "CONNECTED"]
-                
-                if connected_nets:
-                    active_net = max(connected_nets, key=lambda x: (x.download_bps or 0) + (x.upload_bps or 0))
-                else:
-                    active_net = net_list[0]
+                batch: list[NetworkWorkerSnapshot] = []
+                for net in net_list:
+                    down_bps = (net.download_bps * scale) if net.download_bps is not None else None
+                    up_bps = (net.upload_bps * scale) if net.upload_bps is not None else None
 
-            down_bps = (active_net.download_bps * 8) if active_net and active_net.download_bps is not None else None
-            up_bps = (active_net.upload_bps * 8) if active_net and active_net.upload_bps is not None else None
+                    batch.append(
+                        NetworkWorkerSnapshot(
+                            interface=net.interface,
+                            status=net.status,
+                            download_bps=down_bps,
+                            upload_bps=up_bps,
+                            rx_bytes=net.rx_bytes,
+                            tx_bytes=net.tx_bytes,
+                            rx_packets=net.rx_packets,
+                            tx_packets=net.tx_packets,
+                            total_bytes=net.total_bytes,
+                            latency_ms=net.latency_ms,
+                            jitter_ms=net.jitter_ms,
+                            packet_loss_pct=net.packet_loss_pct,
+                            rx_errors=net.rx_errors,
+                            tx_errors=net.tx_errors,
+                            rx_drops=net.rx_drops,
+                            tx_drops=net.tx_drops,
+                        )
+                    )
+                self._data_queue.append(batch)
 
-            worker_snap = NetworkWorkerSnapshot(
-                interface=active_net.interface if active_net else None,
-                status=active_net.status if active_net else None,
-                download_bps=down_bps,
-                upload_bps=up_bps,
-                rx_errors=active_net.rx_errors if active_net else None,
-                tx_errors=active_net.tx_errors if active_net else None,
-                rx_drops=active_net.rx_drops if active_net else None,
-                tx_drops=active_net.tx_drops if active_net else None,
-                total_bytes=active_net.total_bytes if active_net else None
-            )
-
-            self._data_queue.append(worker_snap)
-            time.sleep(0.1)
+            self._stop_event.wait(0.25)
 
         self.finished.emit()
 
-    def drain_pending_snapshots(self) -> list[NetworkWorkerSnapshot]:
+    def drain_pending_snapshots(self) -> list[list[NetworkWorkerSnapshot]]:
         pending = []
         while self._data_queue:
             pending.append(self._data_queue.popleft())
-
         return pending
+
+    def shutdown(self) -> None:
+        self._stop_event.set()
+        if self._data is not None and hasattr(self._data, "close"):
+            self._data.close()

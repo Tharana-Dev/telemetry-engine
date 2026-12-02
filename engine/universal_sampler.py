@@ -133,3 +133,7 @@ class PsutilCollector(BaseSystemCollector):
 
     def get_network_snapshot(self) -> list[NetworkSnapshot]:
         return self._call("network", self.network_sampler, self._network_init_error, "get_network_snapshot")
+
+    def close(self) -> None:
+        if self.network_sampler is not None:
+            self.network_sampler.close()

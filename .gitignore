@@ -2,6 +2,8 @@
 __pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
+.mypy_cache/
 
 # Virtual environments
 .venv/
@@ -12,28 +14,26 @@ env/
 # Custom project folders
 practice/
 
-# OS/Editor files (Optional but highly recommended)
+# OS/Editor files
 .DS_Store
 .vscode/
 .idea/
 
-# Log files
-telemetry.log
+# Log & output files
 *.log
 *.log.*
-
 *.txt
+!requirements.txt
 
-#packaging files
+# Packaging & build artifacts
 main.build/
 main.dist/
 main.onefile-build/
 build*/
+installer_output/
 *.exe
+*.zip
+nuitka-crash-report.xml
 telemetry-engine-linux
 
-*.xml
-*.zip
 *.iss
-
-app.manifest
