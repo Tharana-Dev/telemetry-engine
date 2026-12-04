@@ -57,9 +57,8 @@ class ThemeFonts:
 class StyleSheets:
     @staticmethod
     def get_main_stylesheet() -> str:
-        c = ThemeColors  # Now this is the INSTANCE, so c.BG_BASE is a string
+        c = ThemeColors
         f = ThemeFonts
-        theme = current_theme()
 
         return f"""
         QMainWindow, QWidget {{
@@ -117,6 +116,52 @@ class StyleSheets:
             padding: 4px;
             font-family: "Segoe UI", Tahoma, sans-serif;
             font-size: 12px;
+        }}
+
+        QScrollBar:vertical {{
+            background: {c.BG_BASE};
+            width: 8px;
+            margin: 4px 2px 4px 0px;
+            border-radius: 4px;
+        }}
+
+        QScrollBar::handle:vertical {{
+            background: {c.BORDER_SUBTLE};
+            min-height: 28px;
+            border-radius: 4px;
+        }}
+
+        QScrollBar::handle:vertical:hover {{
+            background: {c.ACCENT_PRIMARY};
+        }}
+
+        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
+        QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+            height: 0px;
+            background: none;
+        }}
+
+        QScrollBar:horizontal {{
+            background: {c.BG_BASE};
+            height: 8px;
+            margin: 0px 4px 2px 4px;
+            border-radius: 4px;
+        }}
+
+        QScrollBar::handle:horizontal {{
+            background: {c.BORDER_SUBTLE};
+            min-width: 28px;
+            border-radius: 4px;
+        }}
+
+        QScrollBar::handle:horizontal:hover {{
+            background: {c.ACCENT_PRIMARY};
+        }}
+
+        QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal,
+        QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
+            width: 0px;
+            background: none;
         }}
         """
 
