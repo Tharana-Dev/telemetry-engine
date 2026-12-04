@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QProgressBar,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -28,6 +29,10 @@ class _MiniSparkline(QWidget):
     def push(self, value: float, color: str | None = None) -> None:
         self._values.append(float(value))
         self._accent = color
+        self.update()
+
+    def clear(self) -> None:
+        self._values.clear()
         self.update()
 
     def paintEvent(self, event) -> None:
@@ -83,9 +88,10 @@ class _MiniSparkline(QWidget):
 
 
 class DashboardCard(QFrame):
-    """Interactive telemetry summary card with status pill, hero readout, sparkline, and sub-stats."""
+    """Interactive telemetry summary card with status pill, mode toggle, sparkline, and sub-stats."""
 
     clicked = Signal(str)
+    toggle_clicked = Signal()
 
     def __init__(self, title: str, rows: list[str], page_id: str | None = None, parent=None):
         super().__init__(parent)
@@ -104,11 +110,17 @@ class DashboardCard(QFrame):
         header_layout.setSpacing(8)
 
         self._title_label = QLabel(title.upper(), self)
+        self._toggle_btn = QPushButton("iGPU ⇄ dGPU", self)
+        self._toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._toggle_btn.setVisible(False)
+        self._toggle_btn.clicked.connect(self.toggle_clicked.emit)
+
         self._badge_label = QLabel(self._badge_text, self)
         self._arrow_label = QLabel("↗", self)
 
         header_layout.addWidget(self._title_label)
         header_layout.addStretch()
+        header_layout.addWidget(self._toggle_btn)
         header_layout.addWidget(self._badge_label)
         header_layout.addWidget(self._arrow_label)
         main_layout.addLayout(header_layout)
@@ -125,7 +137,7 @@ class DashboardCard(QFrame):
         self._progress_bar.setVisible(False)
         main_layout.addWidget(self._progress_bar)
 
-        # 4. Live Rolling Sparkline (fills the middle area organically)
+        # 4. Live Rolling Sparkline
         self._sparkline = _MiniSparkline(parent=self)
         self._sparkline.setVisible(False)
         main_layout.addWidget(self._sparkline, stretch=1)
@@ -135,8 +147,8 @@ class DashboardCard(QFrame):
         self._divider.setFixedHeight(1)
         main_layout.addWidget(self._divider)
 
-        # 6. Sub-Stats
-        self._key_labels: list[QLabel] = []
+        # 6. Sub-Stats (supports dynamic key renaming)
+        self._key_labels: dict[str, QLabel] = {}
         self._rows: dict[str, QLabel] = {}
         for key in rows:
             row_widget = QWidget(self)
@@ -154,7 +166,7 @@ class DashboardCard(QFrame):
             row_layout.addWidget(v_lbl)
 
             main_layout.addWidget(row_widget)
-            self._key_labels.append(k_lbl)
+            self._key_labels[key] = k_lbl
             self._rows[key] = v_lbl
 
         self.refresh_theme()
@@ -164,9 +176,34 @@ class DashboardCard(QFrame):
             self.clicked.emit(self._page_id)
         super().mousePressEvent(event)
 
+    def set_toggle(self, visible: bool, text: str = "iGPU ⇄ dGPU") -> None:
+        self._toggle_btn.setVisible(visible)
+        if visible:
+            self._toggle_btn.setText(text)
+            theme = current_theme()
+            self._toggle_btn.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {theme.bg};
+                    color: {theme.highlight};
+                    border: 1px solid {theme.highlight};
+                    border-radius: 6px;
+                    padding: 2px 8px;
+                    font-family: {ThemeFonts.FAMILY_MONO};
+                    font-size: 11px;
+                    font-weight: 700;
+                }}
+                QPushButton:hover {{
+                    background-color: {theme.highlight};
+                    color: {theme.bg};
+                }}
+            """)
+
     def push_sparkline(self, value: float, color: str | None = None) -> None:
         self._sparkline.setVisible(True)
         self._sparkline.push(value, color)
+
+    def clear_sparkline(self) -> None:
+        self._sparkline.clear()
 
     def set_badge(self, text: str, color: str | None = None):
         self._badge_text = text.upper()
@@ -197,8 +234,17 @@ class DashboardCard(QFrame):
         else:
             self._progress_bar.setVisible(False)
 
-    def update_row(self, key: str, value: str, color: str | None = None):
+    def update_row(
+        self,
+        key: str,
+        value: str,
+        color: str | None = None,
+        label_override: str | None = None,
+    ):
         lbl = self._rows.get(key)
+        k_lbl = self._key_labels.get(key)
+        if k_lbl is not None:
+            k_lbl.setText((label_override or key).upper())
         if lbl:
             theme = current_theme()
             lbl.setText(value)
@@ -235,11 +281,12 @@ class DashboardCard(QFrame):
             f"color: {theme.highlight};"
             "font-size: 16px; font-weight: 700; border: none;"
         )
-        self.set_badge(self._badge_text, self._badge_color)
+        if self._toggle_btn.isVisible():
+            self.set_toggle(True, self._toggle_btn.text())
         self._divider.setStyleSheet(f"background-color: {theme.border}; border: none;")
         self._sparkline.update()
 
-        for k_lbl in self._key_labels:
+        for k_lbl in self._key_labels.values():
             k_lbl.setStyleSheet(
                 f"color: {theme.text};"
                 "opacity: 0.65;"

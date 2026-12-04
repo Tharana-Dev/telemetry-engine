@@ -27,6 +27,8 @@ class DashboardSnapshot:
     igpu_name: str | None = None
     dgpu_name: str | None = None
     gpu_temp: float | None = None
+    gpu_usage_pct: int | None = None
+    gpu_power_w: float | None = None
 
     battery_capacity: int | None = None
     battery_status: str | None = None
@@ -43,6 +45,7 @@ class DashboardSnapshot:
     net_download_bps: float | None = None
     net_upload_bps: float | None = None
     net_latency_ms: float | None = None
+
 
 
 @dataclass(frozen=True)

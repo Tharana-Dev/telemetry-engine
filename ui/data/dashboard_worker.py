@@ -1,7 +1,6 @@
 import threading
 import time
 from collections import deque
-
 from PySide6.QtCore import QObject, Signal
 
 from engine.logger import logger
@@ -63,6 +62,8 @@ class DashboardDataCollector(QObject):
             igpu = thermal.igpu_name if thermal else None
             dgpu = thermal.gpus[0].name if thermal and thermal.gpus else None
             gpu_temp = thermal.gpu_temp if thermal else None
+            gpu_usage = thermal.gpu_usage if thermal else None
+            gpu_power = thermal.gpu_power_watts if thermal else None
 
             # Battery
             batt_cap = battery.capacity if battery else None
@@ -114,6 +115,8 @@ class DashboardDataCollector(QObject):
                 igpu_name=igpu,
                 dgpu_name=dgpu,
                 gpu_temp=gpu_temp,
+                gpu_usage_pct=gpu_usage,
+                gpu_power_w=gpu_power,
                 battery_capacity=batt_cap,
                 battery_status=batt_status,
                 battery_online=batt_online,

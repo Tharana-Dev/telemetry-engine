@@ -15,12 +15,14 @@ class DashboardPage(QWidget):
         super().__init__(parent)
 
         self.cards: dict[str, DashboardCard] = {}
+        self._gpu_view_mode: str = "igpu"  # "igpu" or "dgpu"
+        self._last_snapshot: DashboardSnapshot | None = None
 
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(32, 28, 32, 28)
         main_layout.setSpacing(20)
 
-        # 1. Grid expands evenly down to SystemBanner (eliminates dead middle space)
+        # 1. Grid expands evenly down to SystemBanner
         self.grid = QGridLayout()
         self.grid.setSpacing(20)
         self._grid()
@@ -58,6 +60,9 @@ class DashboardPage(QWidget):
 
             card = DashboardCard(title=title, rows=rows, page_id=title.lower())
             card.clicked.connect(self.page_requested.emit)
+            if title == "GPU":
+                card.toggle_clicked.connect(self._toggle_gpu_view)
+
             self.cards[title] = card
             self.grid.addWidget(card, row, col)
 
@@ -65,6 +70,13 @@ class DashboardPage(QWidget):
             self.grid.setColumnStretch(i, 1)
         for r in range(2):
             self.grid.setRowStretch(r, 1)
+
+    def _toggle_gpu_view(self) -> None:
+        self._gpu_view_mode = "dgpu" if self._gpu_view_mode == "igpu" else "igpu"
+        if "GPU" in self.cards:
+            self.cards["GPU"].clear_sparkline()
+        if self._last_snapshot is not None:
+            self.update_ui(self._last_snapshot)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -99,6 +111,8 @@ class DashboardPage(QWidget):
         self.update_ui(pending[-1])
 
     def update_ui(self, snapshot: DashboardSnapshot):
+        self._last_snapshot = snapshot
+
         # --- CPU CARD ---
         if "CPU" in self.cards:
             card = self.cards["CPU"]
@@ -115,6 +129,7 @@ class DashboardPage(QWidget):
                 )
                 card.set_hero(f"{snapshot.cpu_usage_pct:.1f}%", snapshot.cpu_usage_pct, color)
                 card.set_badge(badge, color)
+                card.push_sparkline(snapshot.cpu_usage_pct, color)
 
             if snapshot.cpu_freq_mhz is not None:
                 card.update_row("Speed", f"{snapshot.cpu_freq_mhz / 1000:.2f} GHz")
@@ -145,39 +160,69 @@ class DashboardPage(QWidget):
                 mem_color = "#ff4444" if snapshot.ram_used_pct > 85 else None
                 card.set_badge(f"{snapshot.ram_used_pct:.0f}% USED", mem_color)
                 card.update_row("Usage", f"{snapshot.ram_used_pct:.1f}%", mem_color)
+                card.push_sparkline(snapshot.ram_used_pct, mem_color)
 
-        # --- GPU CARD ---
+        # --- GPU CARD (Flips cleanly between iGPU overview and dGPU telemetry) ---
         if "GPU" in self.cards:
             card = self.cards["GPU"]
-            gpu_label = "Active" if snapshot.dgpu_name else "Integrated"
-            card.set_hero(gpu_label, None, "#00ff00" if snapshot.dgpu_name else None)
-            card.set_badge(
-                "DISCRETE" if snapshot.dgpu_name else "ONBOARD",
-                "#00ff00" if snapshot.dgpu_name else None,
+            has_dgpu = bool(snapshot.dgpu_name)
+            if not has_dgpu:
+                self._gpu_view_mode = "igpu"
+
+            card.set_toggle(
+                visible=has_dgpu,
+                text="dGPU ⇄ iGPU" if self._gpu_view_mode == "dgpu" else "iGPU ⇄ dGPU",
             )
 
-            card.update_row(
-                "iGPU",
-                snapshot.igpu_name if snapshot.igpu_name else "Admin Required",
-                "#ffbb33" if not snapshot.igpu_name else None,
-            )
-            card.update_row(
-                "dGPU",
-                snapshot.dgpu_name if snapshot.dgpu_name else "Standby / None",
-                "#00ff00" if snapshot.dgpu_name else None,
-            )
-            if snapshot.gpu_temp is not None:
-                g_color = "#ff4444" if snapshot.gpu_temp > 85 else None
-                card.update_row("Temp", f"{snapshot.gpu_temp:.1f} °C", g_color)
+            if self._gpu_view_mode == "dgpu" and has_dgpu:
+                load_val = snapshot.gpu_usage_pct
+                hero_txt = f"{load_val}%" if load_val is not None else "Active"
+                card.set_hero(hero_txt, float(load_val) if load_val is not None else None, "#00ff00")
+                card.set_badge("DISCRETE", "#00ff00")
+                card.push_sparkline(
+                    float(load_val) if load_val is not None else (snapshot.gpu_temp or 0.0),
+                    "#00ff00",
+                )
+
+                card.update_row("iGPU", snapshot.dgpu_name, "#00ff00", label_override="Model")
+                power_txt = f"{snapshot.gpu_power_w:.1f} W" if snapshot.gpu_power_w is not None else "--"
+                card.update_row("dGPU", power_txt, label_override="Power")
+                if snapshot.gpu_temp is not None:
+                    g_color = "#ff4444" if snapshot.gpu_temp > 85 else None
+                    card.update_row("Temp", f"{snapshot.gpu_temp:.1f} °C", g_color, label_override="Temp")
+                else:
+                    card.update_row("Temp", "--", label_override="Temp")
             else:
-                card.update_row("Temp", "--")
+                gpu_label = "Hybrid" if has_dgpu else "Integrated"
+                card.set_hero(gpu_label, None, "#00ff00" if has_dgpu else None)
+                card.set_badge("HYBRID" if has_dgpu else "ONBOARD", "#00ff00" if has_dgpu else None)
+                if snapshot.gpu_temp is not None:
+                    card.push_sparkline(snapshot.gpu_temp)
 
+                card.update_row(
+                    "iGPU",
+                    snapshot.igpu_name if snapshot.igpu_name else "Admin Required",
+                    "#ffbb33" if not snapshot.igpu_name else None,
+                    label_override="iGPU",
+                )
+                card.update_row(
+                    "dGPU",
+                    snapshot.dgpu_name if has_dgpu else "Standby / None",
+                    "#00ff00" if has_dgpu else None,
+                    label_override="dGPU",
+                )
+                if snapshot.gpu_temp is not None:
+                    g_color = "#ff4444" if snapshot.gpu_temp > 85 else None
+                    card.update_row("Temp", f"{snapshot.gpu_temp:.1f} °C", g_color, label_override="Temp")
+                else:
+                    card.update_row("Temp", "--", label_override="Temp")
         # --- BATTERY CARD ---
         if "Battery" in self.cards:
             card = self.cards["Battery"]
             if snapshot.battery_capacity is not None:
                 color = "#ff4444" if snapshot.battery_capacity < 20 else None
                 card.set_hero(f"{snapshot.battery_capacity}%", snapshot.battery_capacity, color)
+                card.push_sparkline(float(snapshot.battery_capacity), color)
 
             if snapshot.battery_online is not None:
                 card.set_badge(
@@ -219,6 +264,11 @@ class DashboardPage(QWidget):
                 card.set_badge(f"{snapshot.disk_space_used_pct:.0f}% FULL", d_color)
                 card.update_row("Used", f"{snapshot.disk_space_used_pct:.1f}%", d_color)
 
+            total_mb_s = (
+                (snapshot.disk_read_bps or 0.0) + (snapshot.disk_write_bps or 0.0)
+            ) / (1024**2)
+            card.push_sparkline(total_mb_s)
+
             if snapshot.disk_read_bps is not None:
                 card.update_row("Read", self._format_speed(snapshot.disk_read_bps))
             if snapshot.disk_write_bps is not None:
@@ -232,6 +282,11 @@ class DashboardPage(QWidget):
                 card.set_hero(f"{down_mbps:.1f} Mbps")
             else:
                 card.set_hero("Idle")
+
+            total_mbps = (
+                (snapshot.net_download_bps or 0.0) + (snapshot.net_upload_bps or 0.0)
+            ) / 1_000_000
+            card.push_sparkline(total_mbps)
 
             if snapshot.net_status:
                 n_color = "#00ff00" if snapshot.net_status == "CONNECTED" else "#ff4444"
