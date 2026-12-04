@@ -127,6 +127,7 @@ class WelcomeWindow(QMainWindow):
         # --- Connect Signals ---
         self.launchpad_panel.start_requested.connect(self.switch_page)
         self.launchpad_panel.restart_admin_requested.connect(self._restart_as_admin)
+        self.dashboard_page.page_requested.connect(self.switch_page)
 
         personalization().theme_changed.connect(self._on_theme_changed)
 

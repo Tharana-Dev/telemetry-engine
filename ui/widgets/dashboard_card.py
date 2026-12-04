@@ -1,29 +1,123 @@
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QSizePolicy, QFrame, QVBoxLayout, QHBoxLayout, QLabel, QWidget, QProgressBar
+from collections import deque
 
-from ui.theme import ThemeColors, ThemeFonts
+from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QVBoxLayout,
+    QWidget,
+)
+
 from ui.personalization import current_theme
+from ui.theme import StyleSheets, ThemeFonts
+
+
+class _MiniSparkline(QWidget):
+    """Lightweight rolling sparkline painted inside DashboardCard."""
+
+    def __init__(self, max_points: int = 36, parent=None):
+        super().__init__(parent)
+        self._values: deque[float] = deque(maxlen=max_points)
+        self._accent: str | None = None
+        self.setMinimumHeight(42)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+    def push(self, value: float, color: str | None = None) -> None:
+        self._values.append(float(value))
+        self._accent = color
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        if len(self._values) < 2:
+            return
+
+        theme = current_theme()
+        accent = QColor(self._accent if self._accent else theme.highlight)
+
+        w = self.width()
+        h = self.height()
+        pad_y = 4.0
+        usable_h = max(1.0, h - pad_y * 2)
+
+        vals = list(self._values)
+        lo = min(vals)
+        hi = max(vals)
+        span = max(hi - lo, 1.0)
+        if hi <= 100.0 and lo >= 0.0 and hi > 5.0:
+            lo = 0.0
+            span = max(hi, 10.0)
+
+        step_x = w / max(1, len(vals) - 1)
+        points = [
+            QPointF(i * step_x, h - pad_y - ((v - lo) / span) * usable_h)
+            for i, v in enumerate(vals)
+        ]
+
+        path = QPainterPath(points[0])
+        for pt in points[1:]:
+            path.lineTo(pt)
+
+        fill_path = QPainterPath(path)
+        fill_path.lineTo(points[-1].x(), h)
+        fill_path.lineTo(points[0].x(), h)
+        fill_path.closeSubpath()
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        grad = QLinearGradient(0, 0, 0, h)
+        top_c = QColor(accent)
+        top_c.setAlpha(75)
+        bot_c = QColor(accent)
+        bot_c.setAlpha(0)
+        grad.setColorAt(0.0, top_c)
+        grad.setColorAt(1.0, bot_c)
+        painter.fillPath(fill_path, grad)
+
+        pen = QPen(accent, 2.0)
+        painter.setPen(pen)
+        painter.drawPath(path)
 
 
 class DashboardCard(QFrame):
-    """A clean, space-filling summary card with hero value + sub-stats."""
-    def __init__(self, title: str, rows: list[str], parent=None):
+    """Interactive telemetry summary card with status pill, hero readout, sparkline, and sub-stats."""
+
+    clicked = Signal(str)
+
+    def __init__(self, title: str, rows: list[str], page_id: str | None = None, parent=None):
         super().__init__(parent)
+        self._page_id = page_id or title.lower()
+        self._badge_text = "ONLINE"
+        self._badge_color: str | None = None
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(24, 24, 24, 24)
-        main_layout.setSpacing(12)
+        main_layout.setContentsMargins(22, 18, 22, 18)
+        main_layout.setSpacing(8)
 
-        # 1. Title
+        # 1. Header Row
+        header_layout = QHBoxLayout()
+        header_layout.setSpacing(8)
+
         self._title_label = QLabel(title.upper(), self)
-        main_layout.addWidget(self._title_label)
+        self._badge_label = QLabel(self._badge_text, self)
+        self._arrow_label = QLabel("↗", self)
 
-        # 2. Hero Value
+        header_layout.addWidget(self._title_label)
+        header_layout.addStretch()
+        header_layout.addWidget(self._badge_label)
+        header_layout.addWidget(self._arrow_label)
+        main_layout.addLayout(header_layout)
+
+        # 2. Hero Readout
         self._hero_label = QLabel("--", self)
         main_layout.addWidget(self._hero_label)
 
-        # 3. Progress Bar (Hidden by default)
+        # 3. Progress Bar
         self._progress_bar = QProgressBar(self)
         self._progress_bar.setRange(0, 100)
         self._progress_bar.setTextVisible(False)
@@ -31,17 +125,24 @@ class DashboardCard(QFrame):
         self._progress_bar.setVisible(False)
         main_layout.addWidget(self._progress_bar)
 
-        main_layout.addSpacing(16)
-        main_layout.addStretch(1) 
+        # 4. Live Rolling Sparkline (fills the middle area organically)
+        self._sparkline = _MiniSparkline(parent=self)
+        self._sparkline.setVisible(False)
+        main_layout.addWidget(self._sparkline, stretch=1)
 
+        # 5. Hairline Divider
+        self._divider = QFrame(self)
+        self._divider.setFixedHeight(1)
+        main_layout.addWidget(self._divider)
 
-        # 4. Sub-Stats
+        # 6. Sub-Stats
+        self._key_labels: list[QLabel] = []
         self._rows: dict[str, QLabel] = {}
         for key in rows:
             row_widget = QWidget(self)
             row_widget.setStyleSheet("background: transparent;")
             row_layout = QHBoxLayout(row_widget)
-            row_layout.setContentsMargins(0, 4, 0, 4)
+            row_layout.setContentsMargins(0, 2, 0, 2)
 
             k_lbl = QLabel(key.upper(), row_widget)
             v_lbl = QLabel("--", row_widget)
@@ -53,18 +154,36 @@ class DashboardCard(QFrame):
             row_layout.addWidget(v_lbl)
 
             main_layout.addWidget(row_widget)
+            self._key_labels.append(k_lbl)
             self._rows[key] = v_lbl
+
         self.refresh_theme()
 
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self._page_id:
+            self.clicked.emit(self._page_id)
+        super().mousePressEvent(event)
+
+    def push_sparkline(self, value: float, color: str | None = None) -> None:
+        self._sparkline.setVisible(True)
+        self._sparkline.push(value, color)
+
+    def set_badge(self, text: str, color: str | None = None):
+        self._badge_text = text.upper()
+        self._badge_color = color
+        self._badge_label.setText(self._badge_text)
+        theme = current_theme()
+        accent = color if color else theme.highlight
+        self._badge_label.setStyleSheet(StyleSheets.badge_style(theme.bg, accent))
+
     def set_hero(self, value: str, progress_pct: float | None = None, color: str | None = None):
-        """Sets the large text and optional progress bar."""
         theme = current_theme()
         self._hero_label.setText(value)
         text_color = color if color else theme.text
         self._hero_label.setStyleSheet(
             f"color: {text_color};"
             f"font-family: {ThemeFonts.FAMILY_MONO};"
-            "font-size: 32px; font-weight: 700; border: none;"
+            "font-size: 32px; font-weight: 800; letter-spacing: -0.5px; border: none;"
         )
 
         if progress_pct is not None:
@@ -87,7 +206,7 @@ class DashboardCard(QFrame):
             lbl.setStyleSheet(
                 f"color: {text_color};"
                 f"font-family: {ThemeFonts.FAMILY_MONO};"
-                "font-size: 14px; font-weight: 600; border: none;"
+                "font-size: 13px; font-weight: 700; border: none;"
             )
 
     def refresh_theme(self) -> None:
@@ -109,17 +228,20 @@ class DashboardCard(QFrame):
             f"color: {theme.highlight};"
             f"font-size: {ThemeFonts.SIZE_TITLE}px;"
             "font-weight: 800;"
-            "letter-spacing: 1px;"
+            "letter-spacing: 1.2px;"
             "border: none;"
         )
-        self._hero_label.setStyleSheet(
-            f"color: {theme.text};"
-            f"font-family: {ThemeFonts.FAMILY_MONO};"
-            "font-size: 32px; font-weight: 700; border: none;"
+        self._arrow_label.setStyleSheet(
+            f"color: {theme.highlight};"
+            "font-size: 16px; font-weight: 700; border: none;"
         )
-        for key, lbl in self._rows.items():
-            lbl.setStyleSheet(
+        self.set_badge(self._badge_text, self._badge_color)
+        self._divider.setStyleSheet(f"background-color: {theme.border}; border: none;")
+        self._sparkline.update()
+
+        for k_lbl in self._key_labels:
+            k_lbl.setStyleSheet(
                 f"color: {theme.text};"
-                f"font-family: {ThemeFonts.FAMILY_MONO};"
-                "font-size: 14px; font-weight: 600; border: none;"
+                "opacity: 0.65;"
+                "font-size: 11px; font-weight: 700; letter-spacing: 0.8px; border: none;"
             )

@@ -1,33 +1,32 @@
-from PySide6.QtCore import QThread, QTimer, Qt
+from PySide6.QtCore import QThread, QTimer, Signal
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QGridLayout, QWidget, QVBoxLayout
+from PySide6.QtWidgets import QGridLayout, QVBoxLayout, QWidget
 
-from ui.widgets.dashboard_card import DashboardCard
-from ui.widgets.system_banner import SystemBanner 
 from ui.data.dashboard_worker import DashboardDataCollector, DashboardSnapshot
 from ui.system_probe import SystemProfile
+from ui.widgets.dashboard_card import DashboardCard
+from ui.widgets.system_banner import SystemBanner
 
 
 class DashboardPage(QWidget):
+    page_requested = Signal(str)
+
     def __init__(self, profile: SystemProfile, parent=None):
         super().__init__(parent)
 
-        self.cards = {}
-        
+        self.cards: dict[str, DashboardCard] = {}
+
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(32, 32, 32, 32)
-        main_layout.setSpacing(0)
-        
-        # 1. The Grid at the TOP (No stretch above it)
+        main_layout.setContentsMargins(32, 28, 32, 28)
+        main_layout.setSpacing(20)
+
+        # 1. Grid expands evenly down to SystemBanner (eliminates dead middle space)
         self.grid = QGridLayout()
         self.grid.setSpacing(20)
-        self._grid() 
-        main_layout.addLayout(self.grid)
+        self._grid()
+        main_layout.addLayout(self.grid, stretch=1)
 
-        # 2. The Middle SPACE (This absorbs all the empty space)
-        main_layout.addStretch(1)
-
-        # 3. The Banner at the BOTTOM (No stretch below it)
+        # 2. System Banner at the BOTTOM
         self.system_banner = SystemBanner(profile, self)
         main_layout.addWidget(self.system_banner)
 
@@ -35,7 +34,7 @@ class DashboardPage(QWidget):
         self.thread = QThread()
         self.worker = DashboardDataCollector()
         self.worker.moveToThread(self.thread)
-        
+
         self.thread.started.connect(self.worker.work)
         self.worker.finished.connect(self.thread.quit)
 
@@ -43,27 +42,29 @@ class DashboardPage(QWidget):
         self.ui_timer.timeout.connect(self.poll_worker_data)
 
     def _grid(self):
-        columns = 3 
-        # Note: Changed to match the Hero layout + sub-rows
+        columns = 3
         card_configs = [
-            ("CPU", ["Speed", "Board"]),
-            ("Memory", ["Total", "Available"]),
-            ("GPU", ["iGPU", "dGPU"]),
-            ("Battery", ["Status", "Health", "Plugged In"]),
-            ("Disk", ["Read", "Write"]),
-            ("Network", ["Download", "Upload"]),
+            ("CPU", ["Speed", "Temp", "Board"]),
+            ("Memory", ["Total", "Available", "Usage"]),
+            ("GPU", ["iGPU", "dGPU", "Temp"]),
+            ("Battery", ["Status", "Health", "Power"]),
+            ("Disk", ["Read", "Write", "Used"]),
+            ("Network", ["Download", "Upload", "Latency"]),
         ]
 
         for index, (title, rows) in enumerate(card_configs):
             row = index // columns
             col = index % columns
 
-            card = DashboardCard(title=title, rows=rows)
+            card = DashboardCard(title=title, rows=rows, page_id=title.lower())
+            card.clicked.connect(self.page_requested.emit)
             self.cards[title] = card
             self.grid.addWidget(card, row, col)
 
         for i in range(columns):
             self.grid.setColumnStretch(i, 1)
+        for r in range(2):
+            self.grid.setRowStretch(r, 1)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -77,17 +78,17 @@ class DashboardPage(QWidget):
         if self.window().isMinimized():
             return
         self.ui_timer.stop()
-        if hasattr(self, 'worker') and self.worker:
+        if hasattr(self, "worker") and self.worker:
             self.worker._stop_event.set()
-        if hasattr(self, 'thread') and self.thread.isRunning():
+        if hasattr(self, "thread") and self.thread.isRunning():
             self.thread.quit()
             self.thread.wait()
 
     def closeEvent(self, event: QCloseEvent):
         self.ui_timer.stop()
-        if hasattr(self, 'worker') and self.worker:
+        if hasattr(self, "worker") and self.worker:
             self.worker._stop_event.set()
-        if hasattr(self, 'thread') and self.thread.isRunning():
+        if hasattr(self, "thread") and self.thread.isRunning():
             self.thread.wait(2000)
         super().closeEvent(event)
 
@@ -102,54 +103,92 @@ class DashboardPage(QWidget):
         if "CPU" in self.cards:
             card = self.cards["CPU"]
             if snapshot.cpu_usage_pct is not None:
-                color = "#ff4444" if snapshot.cpu_usage_pct > 80 else ("#ffbb33" if snapshot.cpu_usage_pct > 50 else None)
-                # SET HERO
+                color = (
+                    "#ff4444"
+                    if snapshot.cpu_usage_pct > 80
+                    else ("#ffbb33" if snapshot.cpu_usage_pct > 50 else None)
+                )
+                badge = (
+                    "HIGH"
+                    if snapshot.cpu_usage_pct > 80
+                    else ("MODERATE" if snapshot.cpu_usage_pct > 50 else "NOMINAL")
+                )
                 card.set_hero(f"{snapshot.cpu_usage_pct:.1f}%", snapshot.cpu_usage_pct, color)
+                card.set_badge(badge, color)
+
             if snapshot.cpu_freq_mhz is not None:
                 card.update_row("Speed", f"{snapshot.cpu_freq_mhz / 1000:.2f} GHz")
-            card.update_row("Board", snapshot.board_vendor if snapshot.board_vendor else "Admin Required", "#ffbb33" if not snapshot.board_vendor else None)
+
+            if snapshot.cpu_temp is not None:
+                t_color = "#ff4444" if snapshot.cpu_temp > 85 else None
+                card.update_row("Temp", f"{snapshot.cpu_temp:.1f} °C", t_color)
+            else:
+                card.update_row("Temp", "Admin Required", "#ffbb33")
+
+            card.update_row(
+                "Board",
+                snapshot.board_vendor if snapshot.board_vendor else "Admin Required",
+                "#ffbb33" if not snapshot.board_vendor else None,
+            )
 
         # --- MEMORY CARD ---
         if "Memory" in self.cards:
             card = self.cards["Memory"]
             if snapshot.ram_used_gb is not None:
-                # SET HERO
                 card.set_hero(f"{snapshot.ram_used_gb:.1f} GB", snapshot.ram_used_pct)
             if snapshot.ram_total_gb is not None:
                 card.update_row("Total", f"{snapshot.ram_total_gb:.1f} GB")
-            if snapshot.ram_total_gb and snapshot.ram_used_gb:
-                avail = snapshot.ram_total_gb - snapshot.ram_used_gb
+            if snapshot.ram_total_gb is not None and snapshot.ram_used_gb is not None:
+                avail = max(0.0, snapshot.ram_total_gb - snapshot.ram_used_gb)
                 card.update_row("Available", f"{avail:.1f} GB")
+            if snapshot.ram_used_pct is not None:
+                mem_color = "#ff4444" if snapshot.ram_used_pct > 85 else None
+                card.set_badge(f"{snapshot.ram_used_pct:.0f}% USED", mem_color)
+                card.update_row("Usage", f"{snapshot.ram_used_pct:.1f}%", mem_color)
 
         # --- GPU CARD ---
         if "GPU" in self.cards:
             card = self.cards["GPU"]
             gpu_label = "Active" if snapshot.dgpu_name else "Integrated"
-            # SET HERO
             card.set_hero(gpu_label, None, "#00ff00" if snapshot.dgpu_name else None)
-            
-            if snapshot.igpu_name:
-                card.update_row("iGPU", snapshot.igpu_name)
-            else:
-                card.update_row("iGPU", "Admin Required", "#ffbb33")
+            card.set_badge(
+                "DISCRETE" if snapshot.dgpu_name else "ONBOARD",
+                "#00ff00" if snapshot.dgpu_name else None,
+            )
 
-            if snapshot.dgpu_name:
-                card.update_row("dGPU", snapshot.dgpu_name, "#00ff00")
+            card.update_row(
+                "iGPU",
+                snapshot.igpu_name if snapshot.igpu_name else "Admin Required",
+                "#ffbb33" if not snapshot.igpu_name else None,
+            )
+            card.update_row(
+                "dGPU",
+                snapshot.dgpu_name if snapshot.dgpu_name else "Standby / None",
+                "#00ff00" if snapshot.dgpu_name else None,
+            )
+            if snapshot.gpu_temp is not None:
+                g_color = "#ff4444" if snapshot.gpu_temp > 85 else None
+                card.update_row("Temp", f"{snapshot.gpu_temp:.1f} °C", g_color)
             else:
-                card.update_row("dGPU", "Not Detected")
+                card.update_row("Temp", "--")
 
         # --- BATTERY CARD ---
         if "Battery" in self.cards:
             card = self.cards["Battery"]
             if snapshot.battery_capacity is not None:
                 color = "#ff4444" if snapshot.battery_capacity < 20 else None
-                # SET HERO
                 card.set_hero(f"{snapshot.battery_capacity}%", snapshot.battery_capacity, color)
-                
-            if snapshot.battery_status:
-                card.update_row("Status", snapshot.battery_status)
-            else:
-                card.update_row("Status", "No Battery")
+
+            if snapshot.battery_online is not None:
+                card.set_badge(
+                    "AC POWER" if snapshot.battery_online else "ON BATTERY",
+                    "#00ff00" if snapshot.battery_online else "#ffbb33",
+                )
+
+            card.update_row(
+                "Status",
+                snapshot.battery_status if snapshot.battery_status else "No Battery",
+            )
 
             if snapshot.battery_health is not None:
                 health_color = "#ff4444" if snapshot.battery_health < 80 else None
@@ -157,20 +196,29 @@ class DashboardPage(QWidget):
             else:
                 card.update_row("Health", "--")
 
-            if snapshot.battery_online is not None:
-                plugged_text = "Yes (AC)" if snapshot.battery_online else "No (Battery)"
-                plugged_color = "#00ff00" if snapshot.battery_online else "#ffbb33"
-                card.update_row("Plugged In", plugged_text, plugged_color)
+            if snapshot.battery_watts is not None:
+                watts_txt = (
+                    "0.00 W (Wall)"
+                    if snapshot.battery_online and snapshot.battery_watts == 0.0
+                    else f"{snapshot.battery_watts:.2f} W"
+                )
+                card.update_row("Power", watts_txt)
             else:
-                card.update_row("Plugged In", "--")
+                card.update_row("Power", "--")
 
         # --- DISK CARD ---
         if "Disk" in self.cards:
             card = self.cards["Disk"]
             if snapshot.disk_space_free_gb is not None:
-                # SET HERO
-                card.set_hero(f"{snapshot.disk_space_free_gb:.1f} GB Free", snapshot.disk_space_used_pct)
-            
+                card.set_hero(
+                    f"{snapshot.disk_space_free_gb:.1f} GB Free",
+                    snapshot.disk_space_used_pct,
+                )
+            if snapshot.disk_space_used_pct is not None:
+                d_color = "#ff4444" if snapshot.disk_space_used_pct > 90 else None
+                card.set_badge(f"{snapshot.disk_space_used_pct:.0f}% FULL", d_color)
+                card.update_row("Used", f"{snapshot.disk_space_used_pct:.1f}%", d_color)
+
             if snapshot.disk_read_bps is not None:
                 card.update_row("Read", self._format_speed(snapshot.disk_read_bps))
             if snapshot.disk_write_bps is not None:
@@ -181,15 +229,28 @@ class DashboardPage(QWidget):
             card = self.cards["Network"]
             if snapshot.net_download_bps and snapshot.net_download_bps > 0:
                 down_mbps = snapshot.net_download_bps / 1_000_000
-                # SET HERO
                 card.set_hero(f"{down_mbps:.1f} Mbps")
             else:
                 card.set_hero("Idle")
-                
+
+            if snapshot.net_status:
+                n_color = "#00ff00" if snapshot.net_status == "CONNECTED" else "#ff4444"
+                card.set_badge(snapshot.net_status, n_color)
+
             if snapshot.net_download_bps is not None:
                 card.update_row("Download", self._format_speed(snapshot.net_download_bps))
             if snapshot.net_upload_bps is not None:
                 card.update_row("Upload", self._format_speed(snapshot.net_upload_bps))
+
+            if snapshot.net_latency_ms is not None:
+                lat_color = (
+                    "#00ff00"
+                    if snapshot.net_latency_ms < 60
+                    else ("#ffaa00" if snapshot.net_latency_ms < 150 else "#ff4444")
+                )
+                card.update_row("Latency", f"{snapshot.net_latency_ms:.1f} ms", lat_color)
+            else:
+                card.update_row("Latency", "--")
 
     def _format_speed(self, bytes_per_sec: float | None) -> str:
         if bytes_per_sec is None or bytes_per_sec == 0:

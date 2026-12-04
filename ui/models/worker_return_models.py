@@ -1,5 +1,7 @@
 from dataclasses import dataclass
+
 from engine.models import GpuInfo
+
 
 @dataclass(frozen=True)
 class CpuWorkerSnapshot:
@@ -15,28 +17,33 @@ class DashboardSnapshot:
     cpu_name: str | None = None
     cpu_usage_pct: float | None = None
     cpu_freq_mhz: int | None = None
+    cpu_temp: float | None = None
     board_vendor: str | None = None
 
     ram_total_gb: float | None = None
     ram_used_gb: float | None = None
     ram_used_pct: float | None = None
-    
+
     igpu_name: str | None = None
     dgpu_name: str | None = None
-    
+    gpu_temp: float | None = None
+
     battery_capacity: int | None = None
     battery_status: str | None = None
     battery_online: bool | None = None
     battery_health: float | None = None
-    
+    battery_watts: float | None = None
+
     disk_read_bps: float | None = None
     disk_write_bps: float | None = None
     disk_space_used_pct: float | None = None
     disk_space_free_gb: float | None = None
-    
+
     net_status: str | None = None
     net_download_bps: float | None = None
     net_upload_bps: float | None = None
+    net_latency_ms: float | None = None
+
 
 @dataclass(frozen=True)
 class DiskWorkerSnapshot:
