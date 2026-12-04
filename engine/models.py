@@ -108,6 +108,12 @@ class NetworkSnapshot:
     rx_drops: int | None = None
     tx_drops: int | None = None
 
+    # 6. Addressing (None = disconnected/unsupported)
+    device_ip: str | None = None
+    device_mac: str | None = None
+    router_ip: str | None = None
+    router_mac: str | None = None
+
     def __post_init__(self) -> None:
         if self.total_bytes is None and (self.rx_bytes is not None or self.tx_bytes is not None):
             object.__setattr__(self, "total_bytes", (self.rx_bytes or 0) + (self.tx_bytes or 0))

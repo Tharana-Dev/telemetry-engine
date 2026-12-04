@@ -61,6 +61,10 @@ class NetworkWorker(QObject):
                             tx_errors=net.tx_errors,
                             rx_drops=net.rx_drops,
                             tx_drops=net.tx_drops,
+                            device_ip=net.device_ip,
+                            device_mac=net.device_mac,
+                            router_ip=net.router_ip,
+                            router_mac=net.router_mac,
                         )
                     )
                 self._data_queue.append(batch)

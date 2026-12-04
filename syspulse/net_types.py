@@ -22,6 +22,15 @@ class NetConst:
     DEFAULT_PING_PAYLOAD = b"syspulse_ping"
     ICMP_ERROR_PADDING = 8                   # Extra bytes reserved by IcmpSendEcho
 
+    # IP and Mac address constants
+    AF_INET = 2                         # IPv4 addresses only
+    GAA_FLAG_INCLUDE_GATEWAYS = 0x0080  # Include Default Gateway (Router IP)
+    INITIAL_ADAPTER_BUF_SIZE = 15000   # 15 KB starting buffer
+    ERROR_SUCCESS = 0
+    ERROR_BUFFER_OVERFLOW = 111
+    ERROR_NO_DATA = 232
+
+
     class IfType(IntEnum):
         OTHER = -1
         ETHERNET_CSMACD = 6                  # Wired Ethernet

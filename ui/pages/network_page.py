@@ -1,10 +1,12 @@
-from PySide6.QtCore import QThread, QTimer
+from PySide6.QtCore import Qt, QThread, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -20,7 +22,21 @@ class NetworkPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        self._layout = QVBoxLayout(self)
+        # Outer layout holds a borderless scroll area for smaller screens
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setStyleSheet("QScrollArea { background: transparent; }")
+        outer_layout.addWidget(scroll)
+
+        container = QWidget()
+        container.setStyleSheet("background: transparent;")
+        scroll.setWidget(container)
+
+        self._layout = QVBoxLayout(container)
         self._layout.setContentsMargins(32, 24, 32, 24)
         self._layout.setSpacing(16)
 
@@ -49,9 +65,8 @@ class NetworkPage(QWidget):
         self._graph_layout.addWidget(self._down_graph)
         self._graph_layout.addWidget(self._up_graph)
 
-        self._down_graph.setMinimumHeight(180)
-        self._up_graph.setMinimumHeight(180)
-
+        self._down_graph.setMinimumHeight(160)
+        self._up_graph.setMinimumHeight(160)
 
         # 2. Stat Cards (2x2 Grid — includes reserved IP/MAC slots)
         self._stats_grid = QGridLayout()
@@ -83,8 +98,12 @@ class NetworkPage(QWidget):
         self._stats_grid.addWidget(self._quality_card, 1, 0)
         self._stats_grid.addWidget(self._health_card, 1, 1)
 
-        self._layout.addLayout(self._graph_layout, stretch=3)
-        self._layout.addLayout(self._stats_grid, stretch=3)
+        # Give the 6-row Connection card row proportionally more vertical space than the 4-row bottom cards
+        self._stats_grid.setRowStretch(0, 3)
+        self._stats_grid.setRowStretch(1, 2)
+
+        self._layout.addLayout(self._graph_layout, stretch=4)
+        self._layout.addLayout(self._stats_grid, stretch=2)
 
         # 3. Data & Threading
         self._down_data: list[float] = []

@@ -79,7 +79,6 @@ class NetworkWorkerSnapshot:
     tx_errors: int | None = None
     rx_drops: int | None = None
     tx_drops: int | None = None
-    # Reserved for upcoming IP/MAC collector
     device_ip: str | None = None
     device_mac: str | None = None
     router_ip: str | None = None

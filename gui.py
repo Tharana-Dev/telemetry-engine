@@ -38,7 +38,8 @@ class WelcomeWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Telemetry Mission Control")
-        self.setMinimumSize(1100, 820)
+        self.setMinimumSize(900, 620)  # Lowered from (1100, 820) so it fits 13-14" scaled screens
+
         self.setStyleSheet(StyleSheets.get_main_stylesheet())
 
         self.profile = GetData().collect()
@@ -185,6 +186,12 @@ if __name__ == "__main__":
             f"(Admin: {profile.is_admin}, Skip next time: {skip})"
         )
     )
+    # Check available logical screen space (accounts for DPI scaling & taskbar)
+    screen_rect = app.primaryScreen().availableGeometry()
+    if screen_rect.width() <= 1440 or screen_rect.height() <= 900:
+        window.showMaximized()
+    else:
+        window.resize(1200, 850)
+        window.show()
 
-    window.show()
     sys.exit(app.exec())

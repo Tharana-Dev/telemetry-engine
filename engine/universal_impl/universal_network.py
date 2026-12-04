@@ -39,6 +39,10 @@ class UniversalNetworkSampler:
                 tx_errors=snap.tx_errors,
                 rx_drops=snap.rx_drops,
                 tx_drops=snap.tx_drops,
+                device_ip=snap.device_ip,
+                device_mac=snap.device_mac,
+                router_ip=snap.router_ip,
+                router_mac=snap.router_mac,
             )
             for snap in raw_snapshots
         ]
