@@ -67,6 +67,8 @@ class NetworkWorker(QObject):
                             device_mac=net.device_mac,
                             router_ip=net.router_ip,
                             router_mac=net.router_mac,
+                            ssid=net.ssid,
+                            location_denied=net.location_denied,
                         )
                     )
                 self._data_queue.append(batch)

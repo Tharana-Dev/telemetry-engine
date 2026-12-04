@@ -93,6 +93,8 @@ class NetworkWorkerSnapshot:
     device_mac: str | None = None
     router_ip: str | None = None
     router_mac: str | None = None
+    ssid: str | None = None
+    location_denied: bool = False
 
 @dataclass(frozen=True, slots=True)
 class BatteryWorkerSnapshot:

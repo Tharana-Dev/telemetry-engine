@@ -1,4 +1,4 @@
-from PySide6.QtCore import QThread, QTimer
+from PySide6.QtCore import QThread, QTimer, Signal
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QComboBox,
@@ -19,8 +19,10 @@ from ui.widgets.stat_card import StatCard
 
 
 class NetworkPage(QWidget):
+    location_denied = Signal()
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._location_prompted = False
 
         # Outer layout holds a borderless scroll area for smaller screens
         outer_layout = QVBoxLayout(self)
@@ -74,7 +76,7 @@ class NetworkPage(QWidget):
 
         self._info_card = StatCard(
             "Connection",
-            ["Interface", "Status", "Device IP", "Device MAC", "Router IP", "Router MAC"],
+            ["Interface", "Status", "SSID", "Device IP", "Device MAC", "Router IP", "Router MAC"],
         )
         self._traffic_card = StatCard(
             "Live Traffic",
@@ -90,7 +92,7 @@ class NetworkPage(QWidget):
         )
 
         # Hide reserved IP/MAC rows until their collector emits values
-        for reserved_key in ("Device IP", "Device MAC", "Router IP", "Router MAC"):
+        for reserved_key in ("SSID", "Device IP", "Device MAC", "Router IP", "Router MAC"):
             self._info_card.set_row_visible(reserved_key, False)
 
         self._stats_grid.addWidget(self._info_card, 0, 0)
@@ -236,6 +238,10 @@ class NetworkPage(QWidget):
         if not latest:
             return
 
+        if latest.location_denied and not self._location_prompted:
+            self._location_prompted = True
+            self.location_denied.emit()
+
         # --- Card 1: Connection (+ auto-showing IP/MAC slots when populated) ---
         if latest.interface:
             iface = "Wi-Fi" if "wi-fi" in latest.interface.lower() else latest.interface
@@ -249,7 +255,11 @@ class NetworkPage(QWidget):
         else:
             self._info_card.update_row("Status", "--")
 
+        if latest.location_denied:
+            self.location_denied.emit()
+
         for key, val in (
+            ("SSID", latest.ssid),
             ("Device IP", latest.device_ip),
             ("Device MAC", latest.device_mac),
             ("Router IP", latest.router_ip),

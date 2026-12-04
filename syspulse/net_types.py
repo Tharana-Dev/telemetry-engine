@@ -30,6 +30,16 @@ class NetConst:
     ERROR_BUFFER_OVERFLOW = 111
     ERROR_NO_DATA = 232
 
+    ERROR_ACCESS_DENIED = 5             # Windows 11 Location Services is OFF
+
+    # WLAN / SSID constants
+    WLAN_API_VERSION_2_0 = 2
+    WLAN_STATE_NOT_READY = 0
+    WLAN_STATE_CONNECTED = 1
+    WLAN_STATE_DISCONNECTED = 4
+    WLAN_INTF_OPCODE_CURRENT_CONNECTION = 7
+    WLAN_MAX_NAME_LENGTH = 256
+    DOT11_SSID_MAX_LENGTH = 32
 
     class IfType(IntEnum):
         OTHER = -1
@@ -152,6 +162,60 @@ class ICMP_ECHO_REPLY(ctypes.Structure):
         ("Reserved", wintypes.WORD),
         ("Data", wintypes.LPVOID),
         ("Options", IP_OPTION_INFORMATION)
+    ]
+
+class WLAN_INTERFACE_INFO(ctypes.Structure):
+    _fields_ = [
+        ("InterfaceGuid", GUID),
+        ("strInterfaceDescription", wintypes.WCHAR * NetConst.WLAN_MAX_NAME_LENGTH),
+        ("isState", wintypes.DWORD),
+    ]
+
+
+class WLAN_INTERFACE_INFO_LIST(ctypes.Structure):
+    _fields_ = [
+        ("dwNumberOfItems", wintypes.DWORD),
+        ("dwIndex", wintypes.DWORD),
+        ("InterfaceInfo", WLAN_INTERFACE_INFO * 1),
+    ]
+
+
+class DOT11_SSID(ctypes.Structure):
+    _fields_ = [
+        ("uSSIDLength", wintypes.ULONG),
+        ("ucSSID", ctypes.c_ubyte * NetConst.DOT11_SSID_MAX_LENGTH),
+    ]
+
+
+class WLAN_ASSOCIATION_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [
+        ("dot11Ssid", DOT11_SSID),
+        ("dot11BssType", ctypes.c_int),
+        ("dot11Bssid", ctypes.c_ubyte * 6),
+        ("dot11PhyType", ctypes.c_int),
+        ("uDot11PhyIndex", wintypes.ULONG),
+        ("wlanSignalQuality", wintypes.ULONG),
+        ("ulRxRate", wintypes.ULONG),
+        ("ulTxRate", wintypes.ULONG),
+    ]
+
+
+class WLAN_SECURITY_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [
+        ("bSecurityEnabled", wintypes.BOOL),
+        ("bOneXEnabled", wintypes.BOOL),
+        ("dot11AuthAlgorithm", ctypes.c_int),
+        ("dot11CipherAlgorithm", ctypes.c_int),
+    ]
+
+
+class WLAN_CONNECTION_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [
+        ("isState", ctypes.c_int),
+        ("wlanConnectionMode", ctypes.c_int),
+        ("strProfileName", wintypes.WCHAR * NetConst.WLAN_MAX_NAME_LENGTH),
+        ("wlanAssociationAttributes", WLAN_ASSOCIATION_ATTRIBUTES),
+        ("wlanSecurityAttributes", WLAN_SECURITY_ATTRIBUTES),
     ]
 
 if __name__ == "__main__":

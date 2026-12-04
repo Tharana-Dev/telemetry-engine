@@ -19,18 +19,19 @@ _FreeMibTable = _iphlpapi.FreeMibTable
 _FreeMibTable.argtypes = [wintypes.LPVOID]
 _FreeMibTable.restype = None
 
+
 class InterfaceMonitor:
     def __init__(self):
-        self._prev: dict[int, tuple[float, int, int]] = {}          # {luid: (prev_time, prev_rx, prev_tx)}
+        self._prev: dict[int, tuple[float, int, int]] = {}  # {luid: (prev_time, prev_rx, prev_tx)}
 
     def _is_valid_interface(self, row: MIB_IF_ROW2):
         return bool(
-            row.HardwareInterface 
-            and not row.FilterInterface 
+            row.HardwareInterface
+            and not row.FilterInterface
             and row.Type != NetConst.IfType.SOFTWARE_LOOPBACK
         )
 
-    def _calculate_rates(self, luid:int, now:float, rx_bytes:int, tx_bytes:int):
+    def _calculate_rates(self, luid: int, now: float, rx_bytes: int, tx_bytes: int):
         prev = self._prev.get(luid)
         self._prev[luid] = (now, rx_bytes, tx_bytes)
 
@@ -44,14 +45,20 @@ class InterfaceMonitor:
 
         rx_delta = max(0, rx_bytes - prev_rx)
         tx_delta = max(0, tx_bytes - prev_tx)
-        return (rx_delta * 8.0) / dt, (tx_delta * 8.0) / dt    
+        return (rx_delta * 8.0) / dt, (tx_delta * 8.0) / dt
 
     def _format_result(
-        self,   row: MIB_IF_ROW2, luid: int, download_bps: float, upload_bps: float, timestamp: float,
+        self,
+        row: MIB_IF_ROW2,
+        luid: int,
+        download_bps: float,
+        upload_bps: float,
+        timestamp: float,
     ) -> dict:
         return {
             "timestamp": timestamp,
             "luid": luid,
+            "type": NetConst.IfType(row.Type),
             "alias": row.Alias,
             "oper_status": int(NetConst.IfOperStatus(row.OperStatus)),
             "download_bps": download_bps,
@@ -65,7 +72,6 @@ class InterfaceMonitor:
             "rx_drops": row.InDiscards,
             "tx_drops": row.OutDiscards,
         }
-
 
     def _prune_stale(self, seen_luids: set[int]) -> None:
         for old_luid in list(self._prev.keys()):

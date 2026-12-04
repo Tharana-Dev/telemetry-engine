@@ -6,6 +6,7 @@ from datetime import datetime
 from .net_address import get_adapter_addresses
 from .net_interfaces import InterfaceMonitor
 from .net_ping import PingMonitor
+from .net_ssid import get_wifi_ssid
 from .net_types import NetConst
 
 
@@ -43,6 +44,10 @@ class NetworkSnapshot:
     router_ip: str | None = None
     router_mac: str | None = None
 
+    # 7. Wi-Fi SSID (None = not connected / not Wi-Fi / not available)
+    ssid: str | None = None
+    location_denied: bool = False
+
 
 class NetworkMonitor:
     def __init__(
@@ -63,6 +68,8 @@ class NetworkMonitor:
         self._latest_addresses: dict[
             int, tuple[str | None, str | None, str | None, str | None]
         ] = {}
+        self._latest_ssid: str | None = None
+        self._location_denied: bool = False
         self._last_oper_states: dict[int, int] = {}
         self._has_up_interface = True
 
@@ -88,9 +95,14 @@ class NetworkMonitor:
         while not self._stop_event.is_set():
             self._address_refresh_event.clear()
             addresses = get_adapter_addresses()
+            ssid, location_denied = (
+                get_wifi_ssid() if self._has_up_interface else (None, False)
+            )
 
             with self._lock:
                 self._latest_addresses = addresses
+                self._latest_ssid = ssid
+                self._location_denied = location_denied
 
             self._address_refresh_event.wait(self._address_interval)
 
@@ -98,27 +110,33 @@ class NetworkMonitor:
         rows = self._interfaces.sample_all()
 
         current_states = {r["luid"]: r["oper_status"] for r in rows}
+        self._has_up_interface = any(
+            status == NetConst.IfOperStatus.UP for status in current_states.values()
+        )
         if current_states != self._last_oper_states:
             self._last_oper_states = current_states
             self._address_refresh_event.set()
 
-        self._has_up_interface = any(
-            status == NetConst.IfOperStatus.UP for status in current_states.values()
-        )
-
         with self._lock:
             lat, jit, loss = self._latest_quality
             addresses = self._latest_addresses
+            ssid = self._latest_ssid
+            location_denied = self._location_denied
 
         result: list[NetworkSnapshot] = []
         for r in rows:
             status = NetConst.IfOperStatus(r["oper_status"])
             is_up = status == NetConst.IfOperStatus.UP
+            is_wifi = r["type"] == NetConst.IfType.IEEE80211
             q_lat, q_jit, q_loss = (lat, jit, loss) if is_up else (None, None, None)
 
             device_ip, device_mac, router_ip, router_mac = addresses.get(
                 r["luid"], (None, None, None, None)
             )
+            if not is_up or (device_ip and device_ip.startswith("169.254.")):
+                device_ip = None
+                router_ip = None
+                router_mac = None
 
             result.append(
                 NetworkSnapshot(
@@ -142,6 +160,8 @@ class NetworkMonitor:
                     device_mac=device_mac,
                     router_ip=router_ip,
                     router_mac=router_mac,
+                    ssid=ssid if (is_up and is_wifi) else None,
+                    location_denied=location_denied if (is_up and is_wifi) else False,
                 )
             )
         return result
@@ -155,8 +175,9 @@ class NetworkMonitor:
     def __enter__(self):
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+    def __exit__(self, exc_type, exc_val, exc_tb) -> bool:
         self.close()
+        return False
 
 
 if __name__ == "__main__":
@@ -173,9 +194,11 @@ if __name__ == "__main__":
                 dev_mac = snap.device_mac or "N/A"
                 rtr_ip = snap.router_ip or "N/A"
                 rtr_mac = snap.router_mac or "N/A"
+                ssid = "Location Denied" if snap.location_denied else (snap.ssid or "N/A")
 
                 print(
                     f"[{snap.interface}] ({snap.status.name}) @ {ts}\n"
+                    f"  SSID     : {ssid}\n"
                     f"  Address  : Device={dev_ip} ({dev_mac}) | Router={rtr_ip} ({rtr_mac})\n"
                     f"  Rates    : ↓ {snap.download_bps / 1_000_000:6.2f} Mbps | ↑ {snap.upload_bps / 1_000_000:6.2f} Mbps\n"
                     f"  Counters : RX {snap.rx_bytes:,} B ({snap.rx_packets:,} pkts) | TX {snap.tx_bytes:,} B ({snap.tx_packets:,} pkts)\n"

@@ -1,6 +1,7 @@
 import ctypes
 import os
 import sys
+import threading
 
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QIcon
@@ -116,12 +117,15 @@ class WelcomeWindow(QMainWindow):
         # Set Default Page
         self.switch_page("home")
 
+        # Location Access Prompt Flag
+        self._location_prompted = False
+        self.network_page.location_denied.connect(self._prompt_location_access)
+            
     def switch_page(self, page_id: str) -> None:
-        if page_id in self.page_indices:
-            self.page_stack.setCurrentIndex(self.page_indices[page_id])
-            self.sidebar.set_active_page(page_id)
-            self.page_scroll.verticalScrollBar().setValue(0)
-            self.page_scroll.horizontalScrollBar().setValue(0)
+        self.page_stack.setCurrentIndex(self.page_indices[page_id])
+        self.sidebar.set_active_page(page_id)
+        self.page_scroll.verticalScrollBar().setValue(0)
+        self.page_scroll.horizontalScrollBar().setValue(0)
 
     def _on_theme_changed(self) -> None:
         """Called when the user clicks a theme swatch in the sidebar."""
@@ -139,6 +143,31 @@ class WelcomeWindow(QMainWindow):
         self.disk_page.refresh_theme()
         self.network_page.refresh_theme()
 
+    # Promt user to enable location access on Windows if they try to access the network page
+    def _prompt_location_access(self) -> None:
+        if self._location_prompted or sys.platform != "win32":
+            return
+        self._location_prompted = True
+
+        def _show_box() -> None:
+            MB_YESNO = 0x00000004
+            MB_ICONINFORMATION = 0x00000040
+            MB_SETFOREGROUND = 0x00010000
+            MB_TOPMOST = 0x00040000
+            IDYES = 6
+
+            res = ctypes.windll.user32.MessageBoxW(
+                None,
+                "Windows Location Services is needed to read the Wi-Fi SSID.\n\nOpen Location settings now?",
+                "Location Access Required",
+                MB_YESNO | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST,
+            )
+            if res == IDYES:
+                ctypes.windll.shell32.ShellExecuteW(
+                    None, "open", "ms-settings:privacy-location", None, None, 1
+                )
+
+        threading.Thread(target=_show_box, daemon=True).start()
     def _restart_as_admin(self) -> None:
         if sys.platform != "win32":
             return

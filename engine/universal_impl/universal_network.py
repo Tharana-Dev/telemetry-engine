@@ -43,6 +43,8 @@ class UniversalNetworkSampler:
                 device_mac=snap.device_mac,
                 router_ip=snap.router_ip,
                 router_mac=snap.router_mac,
+                ssid=snap.ssid,
+                location_denied=snap.location_denied,
             )
             for snap in raw_snapshots
         ]
