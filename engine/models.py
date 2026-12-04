@@ -11,6 +11,7 @@ class MemorySnapshot:
 class CpuSnapshot:
     usage_pct: float | None
     current_freq_mhz: int | None = None  # <--- Live speed
+    base_freq_mhz: int | None = None     # <--- Base speed
 
 @dataclass(frozen=True, slots=True)
 class BatterySnapshot:

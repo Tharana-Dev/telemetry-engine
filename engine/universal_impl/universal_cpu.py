@@ -1,7 +1,6 @@
 from syspulse.cpu import CPUSnapshot as dll_snap
 from engine.models import CpuSnapshot
 
-
 class UniversalCpuSampler:
     def __init__(self) -> None:
         self._sampler = dll_snap()
@@ -15,11 +14,13 @@ class UniversalCpuSampler:
             return CpuSnapshot(
                 usage_pct=usage,
                 current_freq_mhz=data.current_freq_mhz,
+                base_freq_mhz=data.base_freq,
             )
         except (OSError, RuntimeError):
             return CpuSnapshot(
                 usage_pct=None,
                 current_freq_mhz=None,
+                base_freq_mhz=None,
             )
 
     def close(self) -> None:

@@ -42,7 +42,11 @@ class CpuWorker(QObject):
             cpu_name = thermal.cpu_name if (thermal and thermal.cpu_name) else None
             cpu_temp = thermal.cpu_temp if (thermal and thermal.cpu_temp is not None) else None
             cpu_vendor = thermal.cpu_vendor if (thermal and thermal.cpu_vendor) else None
-            cpu_base_speed_mhz = thermal.cpu_base_speed_mhz if (thermal and thermal.cpu_base_speed_mhz is not None) else None
+            base_speed = (
+                cpu.base_freq_mhz
+                if cpu and cpu.base_freq_mhz is not None
+                else (thermal.cpu_base_speed_mhz if thermal else None)
+            )
 
             worker_snap = CpuWorkerSnapshot(
                 cpu_name=cpu_name,
@@ -50,7 +54,7 @@ class CpuWorker(QObject):
                 cpu_freq_mhz= cpu_freq,
                 cpu_temp= cpu_temp,
                 cpu_vendor= cpu_vendor,
-                cpu_base_speed_mhz= cpu_base_speed_mhz
+                cpu_base_speed_mhz= base_speed
             )
 
             self._data_queue.append(worker_snap)
