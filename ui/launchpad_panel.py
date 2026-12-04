@@ -298,8 +298,8 @@ class LaunchpadPanel(QWidget):
         link_style = f"style='color: {theme.highlight}; text-decoration: none; font-weight: bold;'"
         self._dev_body.setText(
             f"Created by <b>Tharana Nimsara</b><br>"
-            f"<a href='https://github.com' {link_style}>GitHub</a> &nbsp;|&nbsp; "
-            f"<a href='https://vercel.app' {link_style}>Website</a>"
+            f"<a href='https://github.com/Tharana-Dev' {link_style}>GitHub</a> &nbsp;|&nbsp; "
+            f"<a href='http://tharana-dev.vercel.app/' {link_style}>Website</a>"
         )
 
          # 4. Ambient Wave
