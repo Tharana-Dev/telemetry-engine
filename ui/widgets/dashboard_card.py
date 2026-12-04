@@ -1,7 +1,4 @@
-from collections import deque
-
-from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -16,79 +13,8 @@ from ui.personalization import current_theme
 from ui.theme import StyleSheets, ThemeFonts
 
 
-class _MiniSparkline(QWidget):
-    """Lightweight rolling sparkline painted inside DashboardCard."""
-
-    def __init__(self, max_points: int = 36, parent=None):
-        super().__init__(parent)
-        self._values: deque[float] = deque(maxlen=max_points)
-        self._accent: str | None = None
-        self.setMinimumHeight(42)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-
-    def push(self, value: float, color: str | None = None) -> None:
-        self._values.append(float(value))
-        self._accent = color
-        self.update()
-
-    def clear(self) -> None:
-        self._values.clear()
-        self.update()
-
-    def paintEvent(self, event) -> None:
-        if len(self._values) < 2:
-            return
-
-        theme = current_theme()
-        accent = QColor(self._accent if self._accent else theme.highlight)
-
-        w = self.width()
-        h = self.height()
-        pad_y = 4.0
-        usable_h = max(1.0, h - pad_y * 2)
-
-        vals = list(self._values)
-        lo = min(vals)
-        hi = max(vals)
-        span = max(hi - lo, 1.0)
-        if hi <= 100.0 and lo >= 0.0 and hi > 5.0:
-            lo = 0.0
-            span = max(hi, 10.0)
-
-        step_x = w / max(1, len(vals) - 1)
-        points = [
-            QPointF(i * step_x, h - pad_y - ((v - lo) / span) * usable_h)
-            for i, v in enumerate(vals)
-        ]
-
-        path = QPainterPath(points[0])
-        for pt in points[1:]:
-            path.lineTo(pt)
-
-        fill_path = QPainterPath(path)
-        fill_path.lineTo(points[-1].x(), h)
-        fill_path.lineTo(points[0].x(), h)
-        fill_path.closeSubpath()
-
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        grad = QLinearGradient(0, 0, 0, h)
-        top_c = QColor(accent)
-        top_c.setAlpha(75)
-        bot_c = QColor(accent)
-        bot_c.setAlpha(0)
-        grad.setColorAt(0.0, top_c)
-        grad.setColorAt(1.0, bot_c)
-        painter.fillPath(fill_path, grad)
-
-        pen = QPen(accent, 2.0)
-        painter.setPen(pen)
-        painter.drawPath(path)
-
-
 class DashboardCard(QFrame):
-    """Interactive telemetry summary card with status pill, mode toggle, sparkline, and sub-stats."""
+    """Interactive telemetry summary card with status pill, mode toggle, hero readout, and sub-stats."""
 
     clicked = Signal(str)
     toggle_clicked = Signal()
@@ -103,7 +29,7 @@ class DashboardCard(QFrame):
 
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(22, 18, 22, 18)
-        main_layout.setSpacing(8)
+        main_layout.setSpacing(10)
 
         # 1. Header Row
         header_layout = QHBoxLayout()
@@ -137,17 +63,14 @@ class DashboardCard(QFrame):
         self._progress_bar.setVisible(False)
         main_layout.addWidget(self._progress_bar)
 
-        # 4. Live Rolling Sparkline
-        self._sparkline = _MiniSparkline(parent=self)
-        self._sparkline.setVisible(False)
-        main_layout.addWidget(self._sparkline, stretch=1)
+        main_layout.addStretch(1)
 
-        # 5. Hairline Divider
+        # 4. Hairline Divider
         self._divider = QFrame(self)
         self._divider.setFixedHeight(1)
         main_layout.addWidget(self._divider)
 
-        # 6. Sub-Stats (supports dynamic key renaming)
+        # 5. Sub-Stats (supports dynamic key renaming)
         self._key_labels: dict[str, QLabel] = {}
         self._rows: dict[str, QLabel] = {}
         for key in rows:
@@ -198,13 +121,6 @@ class DashboardCard(QFrame):
                 }}
             """)
 
-    def push_sparkline(self, value: float, color: str | None = None) -> None:
-        self._sparkline.setVisible(True)
-        self._sparkline.push(value, color)
-
-    def clear_sparkline(self) -> None:
-        self._sparkline.clear()
-
     def set_badge(self, text: str, color: str | None = None):
         self._badge_text = text.upper()
         self._badge_color = color
@@ -252,7 +168,7 @@ class DashboardCard(QFrame):
             lbl.setStyleSheet(
                 f"color: {text_color};"
                 f"font-family: {ThemeFonts.FAMILY_MONO};"
-                "font-size: 13px; font-weight: 700; border: none;"
+                "font-size: 15px; font-weight: 700; border: none;"
             )
 
     def refresh_theme(self) -> None:
@@ -281,14 +197,14 @@ class DashboardCard(QFrame):
             f"color: {theme.highlight};"
             "font-size: 16px; font-weight: 700; border: none;"
         )
+        self.set_badge(self._badge_text, self._badge_color)
         if self._toggle_btn.isVisible():
             self.set_toggle(True, self._toggle_btn.text())
         self._divider.setStyleSheet(f"background-color: {theme.border}; border: none;")
-        self._sparkline.update()
 
         for k_lbl in self._key_labels.values():
             k_lbl.setStyleSheet(
                 f"color: {theme.text};"
                 "opacity: 0.65;"
-                "font-size: 11px; font-weight: 700; letter-spacing: 0.8px; border: none;"
+                "font-size: 15px; font-weight: 700; letter-spacing: 0.8px; border: none;"
             )
