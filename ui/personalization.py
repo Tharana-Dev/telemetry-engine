@@ -19,11 +19,11 @@ class ThemePalette:
 # 4 Distinct Theme Packs
 # Order: (name, bg, surface [dark cards], text [numbers/labels], highlight [card titles/graphs], border [hover/lines])
 THEME_PALETTES: tuple[ThemePalette, ...] = (
-    # 1. Arctic Cobalt (Deep Midnight-Ocean BG + Rich Cobalt-Slate Cards + Ice-White Text + Electric Cyan Accents)
-    ThemePalette("Arctic Cobalt", "#091526", "#11243E", "#F8FAFC", "#38BDF8", "#1E3A5F"),
-
-    # 2. Cyber Gold (Pitch Black BG + Dark Onyx Cards + Warm Cream Text + Electric Yellow Accents)
+    # 1. Cyber Gold (Pitch Black BG + Dark Onyx Cards + Warm Cream Text + Electric Yellow Accents)
     ThemePalette("Cyber Gold", "#050507", "#121216", "#FAF5E4", "#FACC15", "#27272A"),
+
+    # 2. Arctic Cobalt (Deep Midnight-Ocean BG + Rich Cobalt-Slate Cards + Ice-White Text + Electric Cyan Accents)
+    ThemePalette("Arctic Cobalt", "#091526", "#11243E", "#F8FAFC", "#38BDF8", "#1E3A5F"),
 
     # 3. Emerald Pulse (Deep Jungle-Black BG + Dark Emerald Cards + Crisp Mint-White Text + Neon Aqua Accents)
     ThemePalette("Emerald Pulse", "#022C22", "#064E3B", "#ECFDF5", "#2DD4BF", "#047857"),
