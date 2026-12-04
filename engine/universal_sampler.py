@@ -131,9 +131,20 @@ class PsutilCollector(BaseSystemCollector):
     def get_disk_space_snapshot(self, path: str | None = None) -> DiskSpaceSnapshot:
         return self._call("disk", self.disk_sampler, self._disk_init_error, "get_space_snapshot", path)
 
-    def get_network_snapshot(self) -> list[NetworkSnapshot]:
-        return self._call("network", self.network_sampler, self._network_init_error, "get_network_snapshot")
+    def get_all_disk_space_snapshots(self) -> list[DiskSpaceSnapshot]:
+        res = self._call("disk", self.disk_sampler, self._disk_init_error, "get_all_space_snapshots")
+        return res if res is not None else []
 
     def close(self) -> None:
-        if self.network_sampler is not None:
-            self.network_sampler.close()
+        for sampler in (
+            self.cpu_sampler,
+            self.battery_sampler,
+            self.disk_sampler,
+            self.network_sampler,
+        ):
+            if sampler is not None:
+                sampler.close()
+
+
+    def get_network_snapshot(self) -> list[NetworkSnapshot]:
+        return self._call("network", self.network_sampler, self._network_init_error, "get_network_snapshot")

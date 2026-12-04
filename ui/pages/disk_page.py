@@ -230,8 +230,8 @@ class DiskPage(QWidget):
             self._space_card.update_row("Free", "N/A")
 
         # --- I/O Card (1-second rolling average over the last 10 x 100ms samples) ---
-        recent_read_mb = self._read_history.get(self._selected_drive, [])[-10:]
-        recent_write_mb = self._write_history.get(self._selected_drive, [])[-10:]
+        recent_read_mb = self._read_history.get(self._selected_drive, [])[-4:]
+        recent_write_mb = self._write_history.get(self._selected_drive, [])[-4:]
 
         avg_read_bps = (sum(recent_read_mb) / len(recent_read_mb)) * (1024**2) if recent_read_mb else 0.0
         avg_write_bps = (sum(recent_write_mb) / len(recent_write_mb)) * (1024**2) if recent_write_mb else 0.0

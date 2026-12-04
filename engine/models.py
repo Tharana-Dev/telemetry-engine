@@ -77,7 +77,9 @@ class DiskSpaceSnapshot:
     total_bytes: int | None
     used_bytes: int | None
     free_bytes: int | None
-    percent: float | None        
+    percent: float | None
+    device: str | None = None
+    
 
 @dataclass(frozen=True, slots=True)
 class NetworkSnapshot:

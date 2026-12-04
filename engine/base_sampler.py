@@ -46,3 +46,9 @@ class BaseSystemCollector(ABC):
     def close(self) -> None:
         """Optional cleanup hook for background threads or native handles."""
         pass
+
+    def get_all_disk_space_snapshots(self) -> list[DiskSpaceSnapshot]:
+        """Return space snapshots for all drives (defaults to root drive)."""
+        snap = self.get_disk_space_snapshot()
+        return [snap] if snap is not None else []
+

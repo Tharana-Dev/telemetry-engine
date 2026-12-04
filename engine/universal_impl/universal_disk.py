@@ -1,6 +1,6 @@
 import os
 
-from syspulse.disk import disk_usage
+from syspulse.disk import all_disks, disk_usage
 from syspulse.disk_io import DiskMonitor
 from engine.models import DiskIOSnapshot, DiskSpaceSnapshot
 
@@ -14,13 +14,13 @@ class UniversalDiskSampler:
 
     def get_space_snapshot(self, path: str | None = None) -> DiskSpaceSnapshot:
         target = path or self.root_path
-        # Ensure bare drive letters like "C:" or "E:" have a trailing backslash for GetDiskFreeSpaceExW
         if len(target) == 2 and target[1] == ":":
             target = f"{target}\\"
 
         try:
             usage = disk_usage(target)
             return DiskSpaceSnapshot(
+                device=usage["path"],
                 total_bytes=usage["total"],
                 used_bytes=usage["used"],
                 free_bytes=usage["free"],
@@ -28,11 +28,24 @@ class UniversalDiskSampler:
             )
         except OSError:
             return DiskSpaceSnapshot(
+                device=target,
                 total_bytes=None,
                 used_bytes=None,
                 free_bytes=None,
                 percent=None,
             )
+
+    def get_all_space_snapshots(self) -> list[DiskSpaceSnapshot]:
+        return [
+            DiskSpaceSnapshot(
+                device=usage["path"],
+                total_bytes=usage["total"],
+                used_bytes=usage["used"],
+                free_bytes=usage["free"],
+                percent=round(usage["percent"], 1),
+            )
+            for usage in all_disks()
+        ]
 
     def get_io_snapshot(self) -> None | list[DiskIOSnapshot]:
         try:
