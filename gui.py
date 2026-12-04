@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ui.data.notification_worker import NotificationWorker
 from ui.identity_panel import IdentityPanel
 from ui.launchpad_panel import LaunchpadPanel
 from ui.pages.battery_page import BatteryPage
@@ -26,7 +25,6 @@ from ui.pages.disk_page import DiskPage
 from ui.pages.gpu_page import GpuPage
 from ui.pages.memory_page import MemoryPage
 from ui.pages.network_page import NetworkPage
-from ui.pages.notification_page import NotificationPage
 from ui.personalization import personalization
 
 # UI Components
@@ -108,22 +106,6 @@ class WelcomeWindow(QMainWindow):
         self.network_page = NetworkPage(self)
         self.page_indices["network"] = self.page_stack.addWidget(self.network_page)
 
-        self.notification_page = NotificationPage(self)
-        self.page_indices["notifications"] = self.page_stack.addWidget(self.notification_page)
-
-        # Start the notification worker (runs for the whole app lifetime)
-        self.notification_thread = QThread()
-        self.notification_worker = NotificationWorker()
-        self.notification_worker.moveToThread(self.notification_thread)
-
-        self.notification_thread.started.connect(self.notification_worker.work)
-        self.notification_worker.finished.connect(self.notification_thread.quit)
-
-        self.notification_worker.notification_added.connect(self.notification_page.add_notification)
-        self.notification_worker.notification_cleared.connect(self.notification_page.mark_resolved)
-
-        self.notification_thread.start()
-
         # --- Connect Signals ---
         self.launchpad_panel.start_requested.connect(self.switch_page)
         self.launchpad_panel.restart_admin_requested.connect(self._restart_as_admin)
@@ -156,7 +138,6 @@ class WelcomeWindow(QMainWindow):
         self.gpu_page.refresh_theme()
         self.disk_page.refresh_theme()
         self.network_page.refresh_theme()
-        self.notification_page.refresh_theme()
 
     def _restart_as_admin(self) -> None:
         if sys.platform != "win32":
@@ -177,9 +158,6 @@ class WelcomeWindow(QMainWindow):
 
     def closeEvent(self, event):
         self.battery_page.closeEvent(event)
-        self.notification_worker._stop_event.set()
-        self.notification_thread.quit()
-        self.notification_thread.wait(2000)
         super().closeEvent(event)
 
 
