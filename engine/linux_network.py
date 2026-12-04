@@ -1,6 +1,7 @@
-from engine.models import NetworkSnapshot
 import re
 import time
+
+from engine.models import NetworkSnapshot
 
 VALID_PREFIX = re.compile(r'^(eth|wlan|enp|eno|wlp|enx|ens|wlx|wwan|wwp|em|p[0-9])')
 

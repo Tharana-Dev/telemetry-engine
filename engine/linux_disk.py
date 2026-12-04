@@ -1,6 +1,7 @@
 import re
-import time
 import shutil
+import time
+
 from engine.models import DiskIOSnapshot, DiskSpaceSnapshot
 
 DEVICE_PATTERN = re.compile(

@@ -1,4 +1,4 @@
-from PySide6.QtCore import QThread, QTimer, Qt
+from PySide6.QtCore import Qt, QThread, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -6,8 +6,8 @@ from ui.data.disk_worker import DiskWorker
 from ui.models.worker_return_models import DiskWorkerSnapshot
 from ui.personalization import current_theme
 from ui.theme import ThemeFonts
-from ui.widgets.stat_card import StatCard
 from ui.widgets.live_graph import LiveGraph
+from ui.widgets.stat_card import StatCard
 
 
 class DiskPage(QWidget):

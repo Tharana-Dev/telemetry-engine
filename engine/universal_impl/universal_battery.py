@@ -1,5 +1,6 @@
 from engine.models import BatterySnapshot
-from syspulse.battery import BatteryData, BatterySnapshot as _BatterySampler
+from syspulse.battery import BatteryData
+from syspulse.battery import BatterySnapshot as _BatterySampler
 
 
 class UniversalBatterySampler:

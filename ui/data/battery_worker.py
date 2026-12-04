@@ -2,9 +2,11 @@ import threading
 from collections import deque
 
 from PySide6.QtCore import QObject, Signal
-from ui.models.get_sampler import get_sampler
+
 from engine.logger import logger
+from ui.models.get_sampler import get_sampler
 from ui.models.worker_return_models import BatteryWorkerSnapshot
+
 
 class BatteryWorker(QObject):
     finished = Signal()

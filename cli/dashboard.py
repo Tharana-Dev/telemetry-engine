@@ -7,12 +7,13 @@ from rich.table import Table
 from rich.text import Text
 
 from cli.formatters import (
-    _fmt, 
-    format_speed_bits, 
-    format_total_data, 
-    format_disk_speed, 
-    format_disk_size
+    _fmt,
+    format_disk_size,
+    format_disk_speed,
+    format_speed_bits,
+    format_total_data,
 )
+
 
 def build_dashboard(
     snapshots: dict,

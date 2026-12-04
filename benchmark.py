@@ -1,7 +1,7 @@
-import time
-import tracemalloc
 import inspect
 import platform
+import time
+import tracemalloc
 
 # --- DYNAMIC IMPORTS BASED ON OS ---
 sys_type = platform.system()
@@ -12,8 +12,8 @@ if sys_type == "Linux":
     collector = LinuxCollector()
     thermal_collector = LinuxThermalSampler()
 else:
-    from engine.universal_sampler import PsutilCollector
     from engine.universal_impl.universal_thermal import UniversalThermalSampler
+    from engine.universal_sampler import PsutilCollector
     collector = PsutilCollector()
     thermal_collector = UniversalThermalSampler()
 
@@ -74,15 +74,14 @@ print(f"Starting benchmark... Results will be saved to {OUTPUT_FILE}")
 with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
     
     for method_name, method_func in methods:
-        f.write(f"\n========================================\n")
+        f.write("\n========================================\n")
         f.write(f"AUTOMATED BENCHMARK FOR: {method_name}\n")
-        f.write(f"========================================\n")
+        f.write("========================================\n")
         
         # 1. TIME BENCHMARK
         time_results = benchmark_collector_method(method_func, total_runs=10, iterations_per_run=100)
         
-        for run_data in time_results['per_run']:
-            f.write(f"Time - Run {run_data['run']} - Min: {run_data['min']:.4f} ms, Max: {run_data['max']:.4f} ms, Avg: {run_data['avg']:.4f} ms\n")
+        f.writelines(f"Time - Run {run_data['run']} - Min: {run_data['min']:.4f} ms, Max: {run_data['max']:.4f} ms, Avg: {run_data['avg']:.4f} ms\n" for run_data in time_results['per_run'])
         
         overall = time_results['overall']
         f.write(f"Time - Overall - Min: {overall['min']:.4f} ms, Max: {overall['max']:.4f} ms, Avg: {overall['avg']:.4f} ms\n")
@@ -107,14 +106,13 @@ with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         
         top_stats = snap.statistics('lineno')
         f.write(f"\nTop Memory Allocations for {method_name}:\n")
-        for index, stat in enumerate(top_stats[:5], start=1):
-            f.write(f"  #{index}: {stat}\n")
+        f.writelines(f"  #{index}: {stat}\n" for index, stat in enumerate(top_stats[:5], start=1))
 
 
     # --- ISOLATED THERMAL BENCHMARK ---
-    f.write(f"\n========================================\n")
+    f.write("\n========================================\n")
     f.write(f"AUTOMATED BENCHMARK FOR: get_thermal_snapshot ({sys_type})\n")
-    f.write(f"========================================\n")
+    f.write("========================================\n")
 
     THERMAL_TARGET_LIMIT_MS = 1000.0  # 1 second target
 
@@ -124,8 +122,7 @@ with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         iterations_per_run=5
     )
 
-    for run_data in thermal_results['per_run']:
-        f.write(f"Time - Run {run_data['run']} - Min: {run_data['min']:.4f} ms, Max: {run_data['max']:.4f} ms, Avg: {run_data['avg']:.4f} ms\n")
+    f.writelines(f"Time - Run {run_data['run']} - Min: {run_data['min']:.4f} ms, Max: {run_data['max']:.4f} ms, Avg: {run_data['avg']:.4f} ms\n" for run_data in thermal_results['per_run'])
 
     thermal_overall = thermal_results['overall']
     f.write(f"Time - Overall - Min: {thermal_overall['min']:.4f} ms, Max: {thermal_overall['max']:.4f} ms, Avg: {thermal_overall['avg']:.4f} ms\n")
@@ -147,8 +144,7 @@ with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
     tracemalloc.stop()
 
     top_thermal_stats = thermal_snap.statistics('lineno')
-    f.write(f"\nTop Memory Allocations for get_thermal_snapshot:\n")
-    for index, stat in enumerate(top_thermal_stats[:5], start=1):
-        f.write(f"  #{index}: {stat}\n")
+    f.write("\nTop Memory Allocations for get_thermal_snapshot:\n")
+    f.writelines(f"  #{index}: {stat}\n" for index, stat in enumerate(top_thermal_stats[:5], start=1))
 
 print(f"Benchmark complete. Open {OUTPUT_FILE} to view the results.")

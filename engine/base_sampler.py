@@ -1,12 +1,13 @@
 from abc import ABC, abstractmethod
+
 from engine.models import (
-    DiskSpaceSnapshot,
-    DiskIOSnapshot,
     BatterySnapshot,
     CpuSnapshot,
+    DiskIOSnapshot,
+    DiskSpaceSnapshot,
     MemorySnapshot,
-    ThermalSnapshot,
     NetworkSnapshot,
+    ThermalSnapshot,
 )
 
 
@@ -45,7 +46,6 @@ class BaseSystemCollector(ABC):
 
     def close(self) -> None:
         """Optional cleanup hook for background threads or native handles."""
-        pass
 
     def get_all_disk_space_snapshots(self) -> list[DiskSpaceSnapshot]:
         """Return space snapshots for all drives (defaults to root drive)."""

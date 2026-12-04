@@ -1,11 +1,12 @@
-from engine.models import ThermalSnapshot, GpuInfo
-import subprocess
 import json
-import pynvml
-import time
 import os
-from engine.logger import logger
+import subprocess
+import time
 
+import pynvml
+
+from engine.logger import logger
+from engine.models import GpuInfo, ThermalSnapshot
 
 CPU_LOOKUP = {
     "coretemp": "Intel",

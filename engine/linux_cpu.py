@@ -1,4 +1,5 @@
 import psutil
+
 from engine.models import CpuSnapshot
 
 

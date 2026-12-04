@@ -4,7 +4,9 @@ import ctypes
 from ctypes import wintypes
 from dataclasses import dataclass
 from typing import NamedTuple
-from .utils import WinHandle, load_dll, INVALID_HANDLE_VALUE
+
+from .utils import INVALID_HANDLE_VALUE, WinHandle, load_dll
+
 
 @dataclass(frozen=True, slots=True)
 class BatteryData:
@@ -255,7 +257,7 @@ class BatteryFromPowrprof:
         percent = None
         if max_cap and rem_cap is not None and max_cap > 0:
             percent = round((rem_cap / max_cap) * 100.0, 2)
-            percent = 100.0 if percent > 100.0 else percent
+            percent = min(percent, 100.0)
 
         return _PowrprofReading(
             present=True,

@@ -1,5 +1,6 @@
-from engine.models import BatterySnapshot
 import os
+
+from engine.models import BatterySnapshot
 
 
 class LinuxBatterySampler:

@@ -1,19 +1,18 @@
-from rich.console import Console
-from rich.live import Live
-from rich.text import Text
-from rich.console import Group
-
-import time
 import platform
 import threading
+import time
 from collections import deque
+
+from rich.console import Console, Group
+from rich.live import Live
+from rich.text import Text
 
 from cli.dashboard import build_dashboard
 from cli.data_collector import TelemetryWorker, gather_snapshots
-from engine.universal_impl.universal_thermal import is_admin
 
 # --- TOP-LEVEL IMPORTS (required for patch() in tests) ---
 from engine.linux_sampler import LinuxCollector
+from engine.universal_impl.universal_thermal import is_admin
 from engine.universal_sampler import PsutilCollector
 
 

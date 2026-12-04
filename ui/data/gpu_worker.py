@@ -1,10 +1,13 @@
 import threading
 import time
 from collections import deque
-from ui.models.worker_return_models import GpuWorkerSnapshot
+
 from PySide6.QtCore import QObject, Signal
-from ui.models.get_sampler import get_sampler
+
 from engine.logger import logger
+from ui.models.get_sampler import get_sampler
+from ui.models.worker_return_models import GpuWorkerSnapshot
+
 
 class GpuWorker(QObject):
     finished = Signal()

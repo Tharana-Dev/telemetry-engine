@@ -1,8 +1,10 @@
-import os
 import ctypes
+import os
 from ctypes import wintypes
 from dataclasses import dataclass
-from .utils import INVALID_HANDLE_VALUE, load_dll, WinHandle
+
+from .utils import WinHandle, load_dll
+
 
 @dataclass(frozen=True, slots=True)
 class DiskIO:

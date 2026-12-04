@@ -6,16 +6,9 @@ import threading
 from collections import deque
 from unittest.mock import MagicMock, patch
 
-import pytest
-
+from cli.data_collector import TelemetryWorker
 from main import main
-from cli.data_collector import gather_snapshots, TelemetryWorker
-from cli.formatters import (
-    format_disk_size,
-    format_disk_speed,
-    format_speed_bits,
-    format_total_data,
-)
+
 
 def _mk(**attrs):
     m = MagicMock()

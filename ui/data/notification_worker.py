@@ -12,7 +12,6 @@ from ui.models.notification import (
     Notification,
 )
 
-
 # ---------------------------------------------------------------------------
 # Snapshot accessors — match the real samplers in engine/samplers/.
 # ---------------------------------------------------------------------------

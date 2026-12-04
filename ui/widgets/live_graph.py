@@ -1,7 +1,6 @@
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtGui import QColor
-from PySide6.QtCore import Qt
 
 from ui.personalization import current_theme
 

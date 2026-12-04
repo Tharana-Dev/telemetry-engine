@@ -48,7 +48,7 @@ def format_disk_speed(bytes_per_second: float) -> str:
     return f"{bytes_per_second / 1024 ** 3:.2f} GB/s"
 
 
-def format_disk_size(bytes_val: int | float | None) -> str:
+def format_disk_size(bytes_val: float | None) -> str:
     """Formats a raw byte count as a human-readable disk size (binary base 1024)."""
     if bytes_val is None or bytes_val < 0:
         return "N/A"

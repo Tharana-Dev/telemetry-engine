@@ -3,7 +3,9 @@
 import ctypes
 from ctypes import wintypes
 from dataclasses import dataclass
+
 from .utils import load_dll
+
 
 class _MEMORYSTATUSEX(ctypes.Structure):
     _fields_ = [

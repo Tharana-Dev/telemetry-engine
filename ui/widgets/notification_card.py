@@ -1,7 +1,7 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLabel
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
-from ui.models.notification import Notification, AlertSeverity
+from ui.models.notification import AlertSeverity, Notification
 from ui.personalization import current_theme
 from ui.theme import ThemeFonts
 

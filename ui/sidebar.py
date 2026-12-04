@@ -1,10 +1,14 @@
-from PySide6.QtCore import Qt, Signal, QByteArray, QSize, QRectF
-from PySide6.QtGui import QIcon, QPainter, QPixmap, QColor, QBrush
+from PySide6.QtCore import QByteArray, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QVBoxLayout, QWidget, QPushButton, QHBoxLayout
+from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
-from ui.personalization import THEME_PALETTES, ThemePalette, personalization, current_theme
-from ui.theme import ThemeColors
+from ui.personalization import (
+    THEME_PALETTES,
+    ThemePalette,
+    current_theme,
+    personalization,
+)
 
 _SVGS = {
     "home": '<svg viewBox="0 0 24 24" fill="none" stroke="__COLOR__" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',

@@ -1,16 +1,21 @@
-from engine.models import (
-    BatterySnapshot, CpuSnapshot, DiskIOSnapshot, MemorySnapshot, 
-    NetworkSnapshot, ThermalSnapshot, DiskSpaceSnapshot
-)
+import time
+
 from engine.base_sampler import BaseSystemCollector
-from engine.universal_impl.universal_disk import UniversalDiskSampler
-from engine.universal_impl.universal_network import UniversalNetworkSampler
-from engine.universal_impl.universal_thermal import UniversalThermalSampler
-from engine.universal_impl.universal_memory import UniversalMemorySampler
+from engine.logger import logger
+from engine.models import (
+    BatterySnapshot,
+    DiskIOSnapshot,
+    DiskSpaceSnapshot,
+    MemorySnapshot,
+    NetworkSnapshot,
+    ThermalSnapshot,
+)
 from engine.universal_impl.universal_battery import UniversalBatterySampler
 from engine.universal_impl.universal_cpu import UniversalCpuSampler
-from engine.logger import logger
-import time
+from engine.universal_impl.universal_disk import UniversalDiskSampler
+from engine.universal_impl.universal_memory import UniversalMemorySampler
+from engine.universal_impl.universal_network import UniversalNetworkSampler
+from engine.universal_impl.universal_thermal import UniversalThermalSampler
 
 
 class PsutilCollector(BaseSystemCollector):

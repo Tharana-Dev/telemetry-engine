@@ -2,11 +2,11 @@
 
 import ctypes
 from ctypes import wintypes
-from functools import lru_cache
+from functools import cache
 
 INVALID_HANDLE_VALUE = wintypes.HANDLE(-1).value
 
-@lru_cache(maxsize=None)
+@cache
 def load_dll(dll: str) -> ctypes.WinDLL:
     try:
         return ctypes.WinDLL(dll, use_last_error=True)

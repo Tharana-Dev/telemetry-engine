@@ -1,13 +1,13 @@
 import ctypes
-from dataclasses import dataclass
-from enum import Enum, auto
-import getpass
 import os
 import platform
 import re
 import socket
 import sys
 import time
+from dataclasses import dataclass
+from enum import Enum, auto
+
 import psutil
 
 _PHYSICAL_NIC_PATTERN = re.compile(

@@ -2,10 +2,12 @@ import sys
 import threading
 import time
 from collections import deque
+
 from PySide6.QtCore import QObject, Signal
-from ui.models.worker_return_models import NetworkWorkerSnapshot
-from ui.models.get_sampler import get_sampler
+
 from engine.logger import logger
+from ui.models.get_sampler import get_sampler
+from ui.models.worker_return_models import NetworkWorkerSnapshot
 
 
 class NetworkWorker(QObject):

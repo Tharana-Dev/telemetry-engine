@@ -1,9 +1,9 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
 from ui.personalization import current_theme
-from ui.theme import ThemeFonts
 from ui.system_probe import SystemProfile
+from ui.theme import ThemeFonts
 
 
 class SystemBanner(QFrame):

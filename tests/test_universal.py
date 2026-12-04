@@ -1,18 +1,16 @@
 import platform
-import pytest
-import time
-from unittest.mock import patch, MagicMock
-
-from engine.universal_impl.universal_cpu import UniversalCpuSampler
-from engine.universal_impl.universal_memory import UniversalMemorySampler
-from engine.universal_impl.universal_battery import UniversalBatterySampler
-from engine.universal_impl.universal_thermal import UniversalThermalSampler
-from engine.universal_impl.universal_disk import UniversalDiskSampler
-from engine.universal_impl.universal_network import UniversalNetworkSampler
-
-from engine.universal_sampler import PsutilCollector 
+from unittest.mock import MagicMock, patch
 
 import pynvml
+import pytest
+
+from engine.universal_impl.universal_battery import UniversalBatterySampler
+from engine.universal_impl.universal_cpu import UniversalCpuSampler
+from engine.universal_impl.universal_disk import UniversalDiskSampler
+from engine.universal_impl.universal_memory import UniversalMemorySampler
+from engine.universal_impl.universal_network import UniversalNetworkSampler
+from engine.universal_impl.universal_thermal import UniversalThermalSampler
+from engine.universal_sampler import PsutilCollector
 
 IS_WINDOWS = platform.system() == "Windows"
 

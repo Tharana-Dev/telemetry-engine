@@ -1,7 +1,6 @@
 import pytest
-from engine.linux_battery import LinuxBatterySampler
-from engine.models import BatterySnapshot
 
+from engine.linux_battery import LinuxBatterySampler
 
 # ---------------------------------------------------------------------------
 # Helpers

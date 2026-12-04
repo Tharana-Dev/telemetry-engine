@@ -1,8 +1,8 @@
 import os
 
+from engine.models import DiskIOSnapshot, DiskSpaceSnapshot
 from syspulse.disk import all_disks, disk_usage
 from syspulse.disk_io import DiskMonitor
-from engine.models import DiskIOSnapshot, DiskSpaceSnapshot
 
 
 class UniversalDiskSampler:

@@ -1,10 +1,10 @@
-from PySide6.QtCore import QThread, QTimer, Qt
+from PySide6.QtCore import QThread, QTimer
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget, QGridLayout
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 from ui.data.gpu_worker import GpuWorker, GpuWorkerSnapshot
-from ui.widgets.stat_card import StatCard
 from ui.widgets.live_graph import LiveGraph
+from ui.widgets.stat_card import StatCard
 
 
 class GpuPage(QWidget):

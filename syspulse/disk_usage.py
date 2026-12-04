@@ -1,5 +1,6 @@
 import ctypes
 from ctypes import wintypes
+
 from .utils import load_dll
 
 _kernel32 = load_dll("kernel32.dll")

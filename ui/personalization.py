@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+
 from PySide6.QtCore import QObject, Signal
+
 
 @dataclass(frozen=True)
 class ThemePalette:

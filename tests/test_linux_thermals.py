@@ -1,12 +1,11 @@
 import subprocess
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
-import pytest
 import pynvml
+import pytest
 
 from engine.linux_thermal import LinuxThermalSampler
 from engine.models import GpuInfo
-
 
 # ----------------------------------------------------------------
 # Fixtures / helpers

@@ -1,9 +1,10 @@
 """Windows native CPU telemetry extraction using kernel32, powrprof, and PDH."""
 
-from dataclasses import dataclass
 import ctypes
-from ctypes import wintypes
 import os
+from ctypes import wintypes
+from dataclasses import dataclass
+
 from .utils import WinHandle, load_dll
 
 PROCESSOR_INFORMATION_CODE = 11

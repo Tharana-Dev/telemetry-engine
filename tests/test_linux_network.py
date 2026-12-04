@@ -1,6 +1,4 @@
-import pytest
 from engine.linux_network import LinuxNetworkSampler
-
 
 MOCK_HEADER = (
     "Inter-|   Receive                                                |  Transmit\n"

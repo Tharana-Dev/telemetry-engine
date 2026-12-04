@@ -1,5 +1,6 @@
-from syspulse.cpu import CPUSnapshot as dll_snap
 from engine.models import CpuSnapshot
+from syspulse.cpu import CPUSnapshot as dll_snap
+
 
 class UniversalCpuSampler:
     def __init__(self) -> None:

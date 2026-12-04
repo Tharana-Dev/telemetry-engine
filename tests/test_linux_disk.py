@@ -1,9 +1,8 @@
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from engine.linux_disk import LinuxDiskSampler
-
 
 # ===========================================================================
 # DISK SPACE

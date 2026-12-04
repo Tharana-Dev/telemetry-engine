@@ -1,5 +1,5 @@
-from syspulse import memory
 from engine.models import MemorySnapshot
+from syspulse import memory
 
 _BYTES_TO_GB = 1024 ** 3
 

@@ -1,8 +1,10 @@
 import ctypes
 import time  # <-- ADDED: Needed for the rate limiter
-from engine.logger import logger
-from engine.models import ThermalSnapshot, GpuInfo
+
 import pynvml
+
+from engine.logger import logger
+from engine.models import GpuInfo, ThermalSnapshot
 
 try:
     import winreg

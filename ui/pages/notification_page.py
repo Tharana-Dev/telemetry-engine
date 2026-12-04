@@ -1,12 +1,16 @@
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea, QPushButton
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
 )
 
-from ui.models.notification import Notification, AlertId
-from ui.widgets.notification_card import NotificationCard
+from ui.models.notification import AlertId, Notification
 from ui.personalization import current_theme
-from ui.theme import ThemeFonts
+from ui.widgets.notification_card import NotificationCard
 
 
 class NotificationPage(QWidget):

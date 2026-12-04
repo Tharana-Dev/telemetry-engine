@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt, QThread, QTimer
+from PySide6.QtCore import QThread, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QComboBox,
@@ -184,7 +184,7 @@ class NetworkPage(QWidget):
             self._adapter_combo.addItem(label, userData=name)
 
         idx = self._adapter_combo.findData(current_selection)
-        self._adapter_combo.setCurrentIndex(idx if idx >= 0 else 0)
+        self._adapter_combo.setCurrentIndex(max(idx, 0))
         self._adapter_combo.blockSignals(False)
 
     def _select_snapshot(self, batch: list[NetworkWorkerSnapshot]) -> NetworkWorkerSnapshot | None:
