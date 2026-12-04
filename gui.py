@@ -3,10 +3,13 @@ import os
 import sys
 
 from PySide6.QtCore import QThread, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
+    QFrame,
     QHBoxLayout,
     QMainWindow,
+    QScrollArea,
     QStackedWidget,
     QWidget,
 )
@@ -38,8 +41,7 @@ class WelcomeWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Telemetry Mission Control")
-        self.setMinimumSize(900, 620)  # Lowered from (1100, 820) so it fits 13-14" scaled screens
-
+        self.setMinimumSize(900, 620)
         self.setStyleSheet(StyleSheets.get_main_stylesheet())
 
         self.profile = GetData().collect()
@@ -56,9 +58,17 @@ class WelcomeWindow(QMainWindow):
         self.sidebar.page_requested.connect(self.switch_page)
         main_layout.addWidget(self.sidebar)
 
-        # --- Page Stack ---
+        # --- Page Stack inside a responsive ScrollArea ---
+        self.page_scroll = QScrollArea(self)
+        self.page_scroll.setWidgetResizable(True)
+        self.page_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.page_scroll.setStyleSheet("QScrollArea { background: transparent; }")
+
         self.page_stack = QStackedWidget(self)
-        main_layout.addWidget(self.page_stack)
+        self.page_stack.setStyleSheet("background: transparent;")
+        self.page_scroll.setWidget(self.page_stack)
+
+        main_layout.addWidget(self.page_scroll)
 
         self.page_indices = {}
 
@@ -101,7 +111,7 @@ class WelcomeWindow(QMainWindow):
         self.notification_page = NotificationPage(self)
         self.page_indices["notifications"] = self.page_stack.addWidget(self.notification_page)
 
-        # 3. Start the notification worker (runs for the whole app lifetime)
+        # Start the notification worker (runs for the whole app lifetime)
         self.notification_thread = QThread()
         self.notification_worker = NotificationWorker()
         self.notification_worker.moveToThread(self.notification_thread)
@@ -118,7 +128,6 @@ class WelcomeWindow(QMainWindow):
         self.launchpad_panel.start_requested.connect(self.switch_page)
         self.launchpad_panel.restart_admin_requested.connect(self._restart_as_admin)
 
-        # NEW THEME SIGNAL (was accent_changed)
         personalization().theme_changed.connect(self._on_theme_changed)
 
         # Set Default Page
@@ -128,6 +137,8 @@ class WelcomeWindow(QMainWindow):
         if page_id in self.page_indices:
             self.page_stack.setCurrentIndex(self.page_indices[page_id])
             self.sidebar.set_active_page(page_id)
+            self.page_scroll.verticalScrollBar().setValue(0)
+            self.page_scroll.horizontalScrollBar().setValue(0)
 
     def _on_theme_changed(self) -> None:
         """Called when the user clicks a theme swatch in the sidebar."""
@@ -173,11 +184,8 @@ class WelcomeWindow(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    
-    # --- Set the App Icon ---
-    from PySide6.QtGui import QIcon
-    app.setWindowIcon(QIcon("telemetry.ico")) # Or "icon.png" if you prefer
-    
+    app.setWindowIcon(QIcon("telemetry.ico"))
+
     window = WelcomeWindow()
 
     window.launch_dashboard.connect(
@@ -186,7 +194,7 @@ if __name__ == "__main__":
             f"(Admin: {profile.is_admin}, Skip next time: {skip})"
         )
     )
-    # Check available logical screen space (accounts for DPI scaling & taskbar)
+
     screen_rect = app.primaryScreen().availableGeometry()
     if screen_rect.width() <= 1440 or screen_rect.height() <= 900:
         window.showMaximized()
