@@ -50,8 +50,8 @@ _WlanFreeMemory.argtypes = [ctypes.c_void_p]
 _WlanFreeMemory.restype = None
 
 
-def get_wifi_ssid() -> tuple[str | None, bool]:
-    """Return (ssid, location_denied)."""
+def get_wifi_ssid() -> tuple[str | None, int | None, bool]:
+    """Return (ssid, signal_strength, location_denied)."""
     neg_ver = wintypes.DWORD(0)
     h_wlan = wintypes.HANDLE()
 
@@ -62,14 +62,14 @@ def get_wifi_ssid() -> tuple[str | None, bool]:
         ctypes.byref(h_wlan),
     )
     if status != NetConst.ERROR_SUCCESS:
-        return None, False
+        return None, None, False
 
     with WinHandle(h_wlan, lambda h: _WlanCloseHandle(h, None)) as client:
         list_ptr = ctypes.POINTER(WLAN_INTERFACE_INFO_LIST)()
 
         status = _WlanEnumInterfaces(client, None, ctypes.byref(list_ptr))
         if status != NetConst.ERROR_SUCCESS:
-            return None, False
+            return None, None, False
 
         with WinHandle(list_ptr, _WlanFreeMemory) as lst:
             cards = ctypes.cast(
@@ -95,23 +95,24 @@ def get_wifi_ssid() -> tuple[str | None, bool]:
                 )
 
                 if status == NetConst.ERROR_ACCESS_DENIED:
-                    return None, True
+                    return None, None, True
                 if status != NetConst.ERROR_SUCCESS:
-                    return None, False
+                    return None, None, False
 
                 with WinHandle(conn_ptr, _WlanFreeMemory) as raw_ptr:
                     conn = ctypes.cast(
                         raw_ptr, ctypes.POINTER(WLAN_CONNECTION_ATTRIBUTES)
                     )
                     assoc = conn.contents.wlanAssociationAttributes
+                    signal_strength = assoc.wlanSignalQuality
                     ssid = bytes(
                         assoc.dot11Ssid.ucSSID[: assoc.dot11Ssid.uSSIDLength]
                     ).decode("utf-8", errors="replace")
-                    return ssid, False
+                    return ssid, signal_strength, False
 
-    return None, False
+    return None, None, False
 
 
 if __name__ == "__main__":
-    ssid, location_denied = get_wifi_ssid()
-    print(f"Connected SSID: {ssid} | Location Denied: {location_denied}")
+    ssid, signal_strength, location_denied = get_wifi_ssid()
+    print(f"Connected SSID: {ssid} | Signal Strength: {signal_strength} | Location Denied: {location_denied}")

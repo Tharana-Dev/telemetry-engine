@@ -76,7 +76,7 @@ class NetworkPage(QWidget):
 
         self._info_card = StatCard(
             "Connection",
-            ["Interface", "Status", "SSID", "Device IP", "Device MAC", "Router IP", "Router MAC"],
+            ["Interface", "Status", "SSID", "Signal Strength", "Device IP", "Device MAC", "Router IP", "Router MAC"],
         )
         self._traffic_card = StatCard(
             "Live Traffic",
@@ -260,6 +260,7 @@ class NetworkPage(QWidget):
 
         for key, val in (
             ("SSID", latest.ssid),
+            ("Signal Strength", f"{latest.signal_strength}%" if latest.signal_strength is not None else None),
             ("Device IP", latest.device_ip),
             ("Device MAC", latest.device_mac),
             ("Router IP", latest.router_ip),

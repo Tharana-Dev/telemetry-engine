@@ -46,6 +46,7 @@ class NetworkSnapshot:
 
     # 7. Wi-Fi SSID (None = not connected / not Wi-Fi / not available)
     ssid: str | None = None
+    signal_strength: int | None = None
     location_denied: bool = False
 
 
@@ -70,6 +71,7 @@ class NetworkMonitor:
         ] = {}
         self._latest_ssid: str | None = None
         self._location_denied: bool = False
+        self._latest_signal_strength: int | None = None
         self._last_oper_states: dict[int, int] = {}
         self._has_up_interface = True
 
@@ -95,14 +97,15 @@ class NetworkMonitor:
         while not self._stop_event.is_set():
             self._address_refresh_event.clear()
             addresses = get_adapter_addresses()
-            ssid, location_denied = (
-                get_wifi_ssid() if self._has_up_interface else (None, False)
+            ssid, signal_strength, location_denied = (
+                get_wifi_ssid() if self._has_up_interface else (None, None, False)
             )
 
             with self._lock:
                 self._latest_addresses = addresses
                 self._latest_ssid = ssid
                 self._location_denied = location_denied
+                self._latest_signal_strength = signal_strength
 
             self._address_refresh_event.wait(self._address_interval)
 
@@ -121,6 +124,7 @@ class NetworkMonitor:
             lat, jit, loss = self._latest_quality
             addresses = self._latest_addresses
             ssid = self._latest_ssid
+            signal_strength = self._latest_signal_strength
             location_denied = self._location_denied
 
         result: list[NetworkSnapshot] = []
@@ -161,6 +165,7 @@ class NetworkMonitor:
                     router_ip=router_ip,
                     router_mac=router_mac,
                     ssid=ssid if (is_up and is_wifi) else None,
+                    signal_strength=signal_strength if (is_up and is_wifi) else None,               
                     location_denied=location_denied if (is_up and is_wifi) else False,
                 )
             )
@@ -195,6 +200,7 @@ if __name__ == "__main__":
                 rtr_ip = snap.router_ip or "N/A"
                 rtr_mac = snap.router_mac or "N/A"
                 ssid = "Location Denied" if snap.location_denied else (snap.ssid or "N/A")
+                signal_strength = f"{snap.signal_strength}%" if snap.signal_strength is not None else "N/A"
 
                 print(
                     f"[{snap.interface}] ({snap.status.name}) @ {ts}\n"
@@ -204,5 +210,6 @@ if __name__ == "__main__":
                     f"  Counters : RX {snap.rx_bytes:,} B ({snap.rx_packets:,} pkts) | TX {snap.tx_bytes:,} B ({snap.tx_packets:,} pkts)\n"
                     f"  Quality  : Latency={lat} | Jitter={jit} | Loss={loss}\n"
                     f"  Health   : Errors (RX/TX)={snap.rx_errors}/{snap.tx_errors} | Drops (RX/TX)={snap.rx_drops}/{snap.tx_drops}"
+                    f"  Signal   : {signal_strength}"
                 )
             time.sleep(1.0)

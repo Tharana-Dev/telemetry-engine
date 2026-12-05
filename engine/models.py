@@ -121,6 +121,7 @@ class NetworkSnapshot:
     # 7. Wi-Fi SSID (None = disconnected/unsupported)
     ssid: str | None = None
     location_denied: bool = False
+    signal_strength: int | None = None
 
     def __post_init__(self) -> None:
         if self.total_bytes is None and (self.rx_bytes is not None or self.tx_bytes is not None):

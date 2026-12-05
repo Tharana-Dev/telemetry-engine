@@ -68,6 +68,7 @@ class NetworkWorker(QObject):
                             router_ip=net.router_ip,
                             router_mac=net.router_mac,
                             ssid=net.ssid,
+                            signal_strength=net.signal_strength,
                             location_denied=net.location_denied,
                         )
                     )
