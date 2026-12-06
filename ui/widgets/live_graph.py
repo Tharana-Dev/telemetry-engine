@@ -17,6 +17,7 @@ class LiveGraph(pg.PlotWidget):
         self.setTitle(f"<span style='color: {theme.text}; font-size: 12pt; font-weight: 800;'>{title.upper()}</span>")
         self.showGrid(x=True, y=True, alpha=0.1)
         self.setMouseEnabled(x=False, y=False)
+        self.hideButtons()
         self.setYRange(y_range[0], y_range[1], padding=0)
         self.setXRange(-60, 0, padding=0)
         
