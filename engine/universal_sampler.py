@@ -144,11 +144,15 @@ class PsutilCollector(BaseSystemCollector):
         for sampler in (
             self.cpu_sampler,
             self.battery_sampler,
+            self.thermal_sampler,
             self.disk_sampler,
             self.network_sampler,
         ):
             if sampler is not None:
-                sampler.close()
+                try:
+                    sampler.close()
+                except Exception as e:
+                    logger.error(f"Error closing {type(sampler).__name__}: {e}")
 
 
     def get_network_snapshot(self) -> list[NetworkSnapshot]:

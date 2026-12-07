@@ -14,9 +14,8 @@ class CpuWorker(QObject):
 
     def __init__(self):
         super().__init__()
-        
         self._stop_event = threading.Event()
-        self._data_queue = deque(maxlen=600)
+        self._data_queue = deque(maxlen=240)  # 60s @ 4 Hz
 
         try:
             self._data = get_sampler()
@@ -29,10 +28,12 @@ class CpuWorker(QObject):
             self.finished.emit()
             return
 
-        time.sleep(1.0)
+        # Prime initial delta sample
         self._data.get_cpu_snapshot()
-        self._data.get_thermal_snapshot() # <---- get the cpu data from WMI WinTMP Register etc
-        time.sleep(0.1)
+        self._data.get_thermal_snapshot()
+        if self._stop_event.wait(0.25):
+            self.finished.emit()
+            return
 
         while not self._stop_event.is_set():
             cpu = self._data.get_cpu_snapshot()
@@ -40,9 +41,10 @@ class CpuWorker(QObject):
 
             cpu_usage = cpu.usage_pct if (cpu and cpu.usage_pct is not None) else None
             cpu_freq = cpu.current_freq_mhz if (cpu and cpu.current_freq_mhz is not None) else None
-            
+
             cpu_name = thermal.cpu_name if (thermal and thermal.cpu_name) else None
             cpu_temp = thermal.cpu_temp if (thermal and thermal.cpu_temp is not None) else None
+            cpu_temp_max = thermal.cpu_temp_max if (thermal and thermal.cpu_temp_max is not None) else None
             cpu_vendor = thermal.cpu_vendor if (thermal and thermal.cpu_vendor) else None
             base_speed = (
                 cpu.base_freq_mhz
@@ -52,17 +54,19 @@ class CpuWorker(QObject):
 
             worker_snap = CpuWorkerSnapshot(
                 cpu_name=cpu_name,
-                cpu_usage_pct= cpu_usage,
-                cpu_freq_mhz= cpu_freq,
-                cpu_temp= cpu_temp,
-                cpu_vendor= cpu_vendor,
-                cpu_base_speed_mhz= base_speed
+                cpu_usage_pct=cpu_usage,
+                cpu_freq_mhz=cpu_freq,
+                cpu_temp=cpu_temp,
+                cpu_temp_max=cpu_temp_max,
+                cpu_vendor=cpu_vendor,
+                cpu_base_speed_mhz=base_speed,
             )
 
             self._data_queue.append(worker_snap)
-            time.sleep(0.1)
+            self._stop_event.wait(0.25)
 
         self.finished.emit()
+
 
     def drain_pending_snapshots(self) -> list[CpuWorkerSnapshot]:
         pending = []

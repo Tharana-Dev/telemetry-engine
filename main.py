@@ -12,13 +12,11 @@ from cli.data_collector import TelemetryWorker, gather_snapshots
 
 # --- TOP-LEVEL IMPORTS (required for patch() in tests) ---
 from engine.linux_sampler import LinuxCollector
-from engine.universal_impl.universal_thermal import is_admin
 from engine.universal_sampler import PsutilCollector
 
 
 def main():
     console = Console()
-    admin_mode = is_admin()
     
     # ---- 1. Initialize Threading and Buffers -----------------------
     buffer = deque(maxlen=10)
@@ -62,8 +60,7 @@ def main():
             fallback_active, 
             fallback_reason, 
             degraded_subsystems, 
-            health,
-            admin_mode
+            health
         )
         footer = Text("\n Press Ctrl+C to exit.", style="bright_black")
         return Group(table, footer)

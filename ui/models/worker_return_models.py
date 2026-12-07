@@ -7,10 +7,11 @@ from engine.models import GpuInfo
 class CpuWorkerSnapshot:
     cpu_name: str | None = None
     cpu_usage_pct: float | None = None
-    cpu_freq_mhz: int | None = None # <--- Live speed
+    cpu_freq_mhz: int | None = None
     cpu_temp: float | None = None
+    cpu_temp_max: float | None = None
     cpu_vendor: str | None = "Unknown"
-    cpu_base_speed_mhz: int | None = None    # <--- Base speed
+    cpu_base_speed_mhz: int | None = None
 
 @dataclass(frozen=True)
 class DashboardSnapshot:
@@ -63,6 +64,8 @@ class GpuWorkerSnapshot:
     gpus: list[GpuInfo]
     is_available: bool
     igpu_name: str | None
+    eco_mode: bool = False
+
 
 @dataclass(frozen=True)
 class MemoryWorkerSnapshot:

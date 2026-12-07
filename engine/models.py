@@ -40,6 +40,19 @@ class GpuInfo:
     power_w: float | None
     fan_speed_pct: int | None
 
+    # --- Extended telemetry (optional, defaults to None for Linux parity) ---
+    vendor: str | None = None
+    is_igpu: bool | None = None
+    eng_3d_pct: float | None = None
+    eng_video_decode_pct: float | None = None
+    vram_used_mb: float | None = None
+    vram_total_mb: float | None = None
+    shared_mem_used_mb: float | None = None
+    core_clock_mhz: int | None = None
+    mem_clock_mhz: int | None = None
+    error: str | None = None
+
+
 @dataclass(frozen=True)
 class ThermalSnapshot:
     cpu_temp: float | None = None
@@ -51,22 +64,24 @@ class ThermalSnapshot:
     sensor_available: bool = True
     cpu_vendor: str | None = "Unknown"
     cpu_name: str | None = None
-    cpu_base_speed_mhz: int | None = None    # <--- Base speed
+    cpu_base_speed_mhz: int | None = None
     board_vendor: str | None = "Unknown"
     igpu_name: str | None = None
     gpu_error: str | None = None
     sensor_error: str | None = None
     gpu_usage: int | None = None
     gpu_power_watts: float | None = None
+    eco_mode: bool = False  # <--- True if dGPU is powered off (Windows Eco Mode)
     gpus: list[GpuInfo] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.gpus and (self.gpu_temp is None and self.gpu_fan is None):
-            first_gpu = self.gpus[0]
-            object.__setattr__(self, "gpu_temp", first_gpu.temperature_c)
-            object.__setattr__(self, "gpu_fan", first_gpu.fan_speed_pct)
-            object.__setattr__(self, "gpu_usage", first_gpu.utilization_pct)
-            object.__setattr__(self, "gpu_power_watts", first_gpu.power_w)
+            # Prefer discrete GPU for legacy top-level fields if available
+            primary_gpu = next((g for g in self.gpus if g.is_igpu is False), self.gpus[0])
+            object.__setattr__(self, "gpu_temp", primary_gpu.temperature_c)
+            object.__setattr__(self, "gpu_fan", primary_gpu.fan_speed_pct)
+            object.__setattr__(self, "gpu_usage", primary_gpu.utilization_pct)
+            object.__setattr__(self, "gpu_power_watts", primary_gpu.power_w)
 
 @dataclass(frozen=True)
 class DiskIOSnapshot:

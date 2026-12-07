@@ -1,9 +1,8 @@
 import ctypes
-import os
 import sys
 import threading
 
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -17,18 +16,15 @@ from PySide6.QtWidgets import (
 
 from ui.identity_panel import IdentityPanel
 from ui.launchpad_panel import LaunchpadPanel
+from ui.models.get_sampler import get_sampler
 from ui.pages.battery_page import BatteryPage
 from ui.pages.cpu_page import CpuPage
-
-# Pages
 from ui.pages.dashboard_page import DashboardPage
 from ui.pages.disk_page import DiskPage
 from ui.pages.gpu_page import GpuPage
 from ui.pages.memory_page import MemoryPage
 from ui.pages.network_page import NetworkPage
 from ui.personalization import personalization
-
-# UI Components
 from ui.sidebar import Sidebar
 from ui.system_probe import GetData
 from ui.theme import StyleSheets
@@ -109,7 +105,6 @@ class WelcomeWindow(QMainWindow):
 
         # --- Connect Signals ---
         self.launchpad_panel.start_requested.connect(self.switch_page)
-        self.launchpad_panel.restart_admin_requested.connect(self._restart_as_admin)
         self.dashboard_page.page_requested.connect(self.switch_page)
 
         personalization().theme_changed.connect(self._on_theme_changed)
@@ -120,7 +115,7 @@ class WelcomeWindow(QMainWindow):
         # Location Access Prompt Flag
         self._location_prompted = False
         self.network_page.location_denied.connect(self._prompt_location_access)
-            
+
     def switch_page(self, page_id: str) -> None:
         self.page_stack.setCurrentIndex(self.page_indices[page_id])
         self.sidebar.set_active_page(page_id)
@@ -143,7 +138,6 @@ class WelcomeWindow(QMainWindow):
         self.disk_page.refresh_theme()
         self.network_page.refresh_theme()
 
-    # Promt user to enable location access on Windows if they try to access the network page
     def _prompt_location_access(self) -> None:
         if self._location_prompted or sys.platform != "win32":
             return
@@ -168,25 +162,26 @@ class WelcomeWindow(QMainWindow):
                 )
 
         threading.Thread(target=_show_box, daemon=True).start()
-    def _restart_as_admin(self) -> None:
-        if sys.platform != "win32":
-            return
-
-        executable = sys.executable
-        if executable.lower().endswith("python.exe"):
-            pythonw = executable[:-10] + "pythonw.exe"
-            if os.path.exists(pythonw):
-                executable = pythonw
-
-        params = " ".join(f'"{arg}"' for arg in sys.argv)
-        result = ctypes.windll.shell32.ShellExecuteW(
-            None, "runas", executable, params, None, 1
-        )
-        if result > 32:
-            QApplication.quit()
 
     def closeEvent(self, event):
-        self.battery_page.closeEvent(event)
+        for page in (
+            self.dashboard_page,
+            self.cpu_page,
+            self.battery_page,
+            self.memory_page,
+            self.gpu_page,
+            self.disk_page,
+            self.network_page,
+        ):
+            page.closeEvent(event)
+
+        try:
+            sampler = get_sampler()
+            if sampler is not None and hasattr(sampler, "close"):
+                sampler.close()
+        except Exception:
+            pass
+
         super().closeEvent(event)
 
 
@@ -198,8 +193,7 @@ if __name__ == "__main__":
 
     window.launch_dashboard.connect(
         lambda profile, sector, skip: print(
-            f"Opening sector '{sector}' on {profile.hostname} "
-            f"(Admin: {profile.is_admin}, Skip next time: {skip})"
+            f"Opening sector '{sector}' on {profile.hostname} (Skip next time: {skip})"
         )
     )
 

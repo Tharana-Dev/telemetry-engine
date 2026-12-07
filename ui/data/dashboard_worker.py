@@ -60,7 +60,12 @@ class DashboardDataCollector(QObject):
 
             # GPU
             igpu = thermal.igpu_name if thermal else None
-            dgpu = thermal.gpus[0].name if thermal and thermal.gpus else None
+            dgpu_obj = (
+                next((g for g in thermal.gpus if g.is_igpu is False), None)
+                if thermal and thermal.gpus
+                else None
+            )
+            dgpu = dgpu_obj.name if dgpu_obj else None
             gpu_temp = thermal.gpu_temp if thermal else None
             gpu_usage = thermal.gpu_usage if thermal else None
             gpu_power = thermal.gpu_power_watts if thermal else None
@@ -133,7 +138,7 @@ class DashboardDataCollector(QObject):
             )
 
             self._data_queue.append(dashboard)
-            time.sleep(0.1)
+            self._stop_event.wait(0.25)
 
         self.finished.emit()
 

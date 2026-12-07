@@ -22,7 +22,6 @@ def build_dashboard(
     fallback_reason,
     degraded_subsystems: list[str],
     health: dict,
-    admin_mode: bool
 ) -> Group:
     cpu, cpu_error = snapshots["cpu"]
     memory, memory_error = snapshots["memory"]
@@ -84,7 +83,7 @@ def build_dashboard(
     if fallback_active:
         left_items.append(Text(f"Engine Mode:  FALLBACK ({fallback_reason})", style=WARN_STYLE))
     elif sys_type != "Linux":
-        left_items.append(Text(f"Engine Mode:  {sys_type} (psutil)"))
+        left_items.append(Text(f"Engine Mode:  {sys_type} Native (syspulse)"))
     elif degraded_subsystems:
         left_items.append(Text("Engine Mode:  Linux Native (degraded)", style=WARN_STYLE))
         left_items.append(Text(f"  Missing:    {', '.join(degraded_subsystems)}", style=WARN_STYLE))
@@ -92,10 +91,6 @@ def build_dashboard(
         left_items.append(Text("Engine Mode:  Linux Native (/proc)"))
     left_items.append(Text(""))
     
-    if sys_type == "Windows":
-        admin_str = "Yes" if admin_mode else "No (CPU Temps Blocked)"
-        left_items.append(Text(f"Admin Mode:  {admin_str}", style="green" if admin_mode else "yellow"))
-
     # --- CPU & Memory ------------------------------------------------
     cpu_mem = three_col_grid()
 

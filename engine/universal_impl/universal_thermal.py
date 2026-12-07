@@ -1,209 +1,99 @@
 import ctypes
-import time  # <-- ADDED: Needed for the rate limiter
-
-import pynvml
 
 from engine.logger import logger
 from engine.models import GpuInfo, ThermalSnapshot
-
-try:
-    import winreg
-    HAS_WINREG = True
-except ImportError:
-    HAS_WINREG = False
-
-try:
-    import wmi
-    HAS_WMI = True
-except ImportError:
-    HAS_WMI = False
-
-def is_admin():
-    try:
-        return ctypes.windll.shell32.IsUserAnAdmin()
-    except Exception:
-        return False
+from syspulse.gpu import GpuMonitor
+from syspulse.hardware import build_hardware_info
 
 
 class UniversalThermalSampler:
-    def __init__(self):
-        self._admin = is_admin()
-        self._wintmp_available = False
-        self._wintmp_error = None
-        
-        self._cpu_name = None
-        self._cpu_speed_mhz = None
-        self._board_vendor = None
-        self._igpu_name = None
-        self._cpu_vendor = "Unknown"
+    def __init__(self) -> None:
+        # 1. Cache static hardware info once at startup
+        hw = build_hardware_info()
+        self._cpu_vendor = hw.cpu_vendor or "Unknown"
+        self._cpu_name = hw.cpu_name
+        self._cpu_speed_mhz = hw.cpu_base_speed_mhz
+        self._igpu_name = hw.igpu_name
 
-        # --- NVML Error Caching ---
-        self._last_nvml_error_msg = None
-        self._last_nvml_log_time = 0.0
-        # --------------------------
+        vendor = (hw.board_vendor or "").strip()
+        model = (hw.board_model or "").strip()
+        self._board_vendor = f"{vendor} {model}".strip() or None
 
-        if HAS_WINREG:
-            try:
-                path = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
-                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path, 0, winreg.KEY_READ) as key:
-                    name_data, _ = winreg.QueryValueEx(key, "ProcessorNameString")
-                    speed_data, _ = winreg.QueryValueEx(key, "~MHz")
-                    self._cpu_name = name_data.strip()
-                    self._cpu_speed_mhz = speed_data
-                    
-                    if "AMD" in self._cpu_name:
-                        self._cpu_vendor = "AMD"
-                    elif "Intel" in self._cpu_name:
-                        self._cpu_vendor = "Intel"
-            except Exception:
-                pass
-
-        if HAS_WMI:
-            try:
-                c = wmi.WMI()
-                for board in c.Win32_BaseBoard():
-                    vendor = board.Manufacturer.strip() if board.Manufacturer else ""
-                    model = board.Product.strip() if board.Product else ""
-                    self._board_vendor = f"{vendor} {model}".strip()
-
-                for gpu in c.Win32_VideoController():
-                    name = gpu.Name or ""
-                    if any(keyword in name for keyword in ["Intel", "Radeon", "AMD", "Adreno"]):
-                        self._igpu_name = name.strip()
-                        break
-            except Exception:
-                pass        
-
-        if self._admin:
-            try:
-                import WinTmp
-                self._wintmp = WinTmp
-                self._wintmp_available = True
-            except Exception as e:
-                self._wintmp_error = f"WinTmp failed to load: {e}"
-                logger.error(self._wintmp_error)
-        else:
-            logger.warning("App started without Administrator privileges. CPU temperatures will be unavailable.")
-            
-        self.initialized = False
-        self._last_thermal_time = 0.0
-        self._cached_snapshot: ThermalSnapshot | None = None
-        
-        try:
-            pynvml.nvmlInit()
-            self.initialized = True
-        except Exception:
-            self.initialized = False
-
-    def __del__(self):
-        if self.initialized:
-            try:
-                pynvml.nvmlShutdown()
-            except Exception:
-                pass
-
-    def _log_nvml_error(self, msg: str):
-        """Only logs NVML errors if the message changes or 60s have passed."""
-        current_time = time.time()
-        if msg != self._last_nvml_error_msg or (current_time - self._last_nvml_log_time > 60):
-            logger.error(msg)
-            self._last_nvml_error_msg = msg
-            self._last_nvml_log_time = current_time
-
-    def _get_nvidia(self) -> list[GpuInfo]:
-        if not self.initialized:
-            try:
-                pynvml.nvmlInit()
-                self.initialized = True
-                self._last_nvml_error_msg = None # Clear error on success
-            except Exception as e:
-                self._log_nvml_error(f"NVML init failed: {e}")
-                return []
-
-        try:
-            count = pynvml.nvmlDeviceGetCount()
-            self._last_nvml_error_msg = None # Clear error on success
-        except pynvml.NVMLError as e:
-            self._log_nvml_error(f"NVML driver lost. Attempting to reset: {e}")
-            self.initialized = False 
-            return []
-            
-        if count == 0:
-            return []
-
-        gpu_records: list[GpuInfo] = []
-        for i in range(count):
-            try:
-                handle = pynvml.nvmlDeviceGetHandleByIndex(i)
-                name = pynvml.nvmlDeviceGetName(handle)
-                if isinstance(name, bytes):
-                    name = name.decode("utf-8")
-
-                try: temp = pynvml.nvmlDeviceGetTemperature(handle, pynvml.NVML_TEMPERATURE_GPU)
-                except pynvml.NVMLError: temp = None
-
-                try: usage = pynvml.nvmlDeviceGetUtilizationRates(handle).gpu
-                except pynvml.NVMLError: usage = None
-                    
-                try:
-                    power_mw = pynvml.nvmlDeviceGetPowerUsage(handle)
-                    power_watts = round(power_mw / 1000, 2)
-                    if power_watts > 250.0:
-                        power_watts = None
-                except pynvml.NVMLError:
-                    power_watts = None
-                    
-                try: fan_speed = pynvml.nvmlDeviceGetFanSpeed(handle)
-                except pynvml.NVMLError: fan_speed = None
-
-                gpu_records.append(GpuInfo(
-                    index=i, name=name, temperature_c=temp,
-                    utilization_pct=usage, power_w=power_watts, fan_speed_pct=fan_speed,
-                ))
-            except Exception:
-                continue
-        return gpu_records
+        # 2. Initialize universal GPU + Thermal Zone monitor (PDH + NVML)
+        self._gpu_monitor = GpuMonitor()
+        self._cpu_temp_max: float | None = None
 
     def get_thermal_snapshot(self) -> ThermalSnapshot:
-        gpus = self._get_nvidia()
-        
-        cpu_temp = None
-        sensor_error = None
-        
-        # --- 1. Try WinTmp (Most accurate) ---
-        if self._wintmp_available:
-            try:
-                cpu_temp = self._wintmp.CPU_Temp()
-                if cpu_temp is None:
-                    sensor_error = "WinTmp returned None"
-            except Exception as e:
-                sensor_error = f"WinTmp failed: {e}"
-        else:
-            sensor_error = self._wintmp_error or "WinTmp unavailable"
+        gpu_snap = self._gpu_monitor.snapshot()
 
-        # --- 2. Fallback to WMI (ACPI Thermal Zone) ---
-        if cpu_temp is None and HAS_WMI:
-            try:
-                w = wmi.WMI(namespace="root\\wmi")
-                temp_kelvin = w.MSAcpi_ThermalZoneTemperature()[0].CurrentTemperature
-                cpu_temp = round((temp_kelvin / 10.0) - 273.15, 1)
-                sensor_error = None 
-            except Exception as e:
-                if not sensor_error:
-                    sensor_error = f"WMI Temp failed: {e}"
+        # 1. Map per-GPU metrics to GpuInfo
+        gpus: list[GpuInfo] = []
+        for idx, m in enumerate(gpu_snap.gpus):
+            power_w = round(m.power_w, 2) if m.power_w is not None else None
+            if power_w is not None and power_w > 250.0:
+                power_w = None
 
-        # --- 3. Construct the Snapshot ---
+            gpus.append(
+                GpuInfo(
+                    index=idx,
+                    name=m.name,
+                    vendor=m.vendor,
+                    is_igpu=m.is_igpu,
+                    temperature_c=round(m.temperature_c, 1) if m.temperature_c is not None else None,
+                    utilization_pct=round(m.utilization_pct) if m.utilization_pct is not None else None,
+                    eng_3d_pct=round(m.eng_3d_pct, 1) if m.eng_3d_pct is not None else None,
+                    eng_video_decode_pct=(
+                        round(m.eng_video_decode_pct, 1)
+                        if m.eng_video_decode_pct is not None
+                        else None
+                    ),
+                    vram_used_mb=round(m.vram_used_mb, 1) if m.vram_used_mb is not None else None,
+                    vram_total_mb=round(m.vram_total_mb, 1) if m.vram_total_mb is not None else None,
+                    shared_mem_used_mb=(
+                        round(m.shared_mem_used_mb, 1)
+                        if m.shared_mem_used_mb is not None
+                        else None
+                    ),
+                    power_w=power_w,
+                    fan_speed_pct=m.fan_speed_pct,
+                    core_clock_mhz=m.core_clock_mhz,
+                    mem_clock_mhz=m.mem_clock_mhz,
+                    error=m.error,
+                )
+            )
+
+        # 2. Extract PDH ACPI CPU temperature & update session peak
+        cpu_temp = round(gpu_snap.cpu_temp_c, 1) if gpu_snap.cpu_temp_c is not None else None
+        if cpu_temp is not None:
+            if self._cpu_temp_max is None or cpu_temp > self._cpu_temp_max:
+                self._cpu_temp_max = cpu_temp
+
+        sensor_available = cpu_temp is not None or gpu_snap.gpu_available
+        sensor_error = None if sensor_available else "No thermal or GPU sensors available"
+
+        # 3. Construct the Snapshot
         return ThermalSnapshot(
             cpu_temp=cpu_temp,
-            cpu_temp_max=None,       
-            system_fans=None,        
+            cpu_temp_max=self._cpu_temp_max,
+            system_fans=None,
             gpus=gpus,
-            gpu_available=bool(gpus),
-            sensor_available=(cpu_temp is not None or bool(gpus)),
+            gpu_available=gpu_snap.gpu_available,
+            eco_mode=gpu_snap.eco_mode,
+            sensor_available=sensor_available,
             sensor_error=sensor_error,
             cpu_vendor=self._cpu_vendor,
             cpu_name=self._cpu_name,
             cpu_base_speed_mhz=self._cpu_speed_mhz,
             board_vendor=self._board_vendor,
-            igpu_name=self._igpu_name
+            igpu_name=self._igpu_name,
         )
+
+    def close(self) -> None:
+        self._gpu_monitor.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+        return False

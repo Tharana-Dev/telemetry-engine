@@ -62,28 +62,30 @@ class CpuPage(QWidget):
             self._usage_data.append(usage)
             self._freq_data.append(freq_ghz)
 
-        self._usage_data = self._usage_data[-600:]
-        self._freq_data = self._freq_data[-600:]
+        self._usage_data = self._usage_data[-240:]
+        self._freq_data = self._freq_data[-240:]
 
-        latest = pending[-1] 
-        
+        latest = pending[-1]
+
         if latest.cpu_name:
             self._info_card.update_row("Name", latest.cpu_name)
         if latest.cpu_vendor:
             self._info_card.update_row("Vendor", latest.cpu_vendor)
         if latest.cpu_base_speed_mhz is not None:
             self._info_card.update_row("Base Speed", f"{latest.cpu_base_speed_mhz / 1000:.2f} GHz")
-            
+
         if latest.cpu_freq_mhz is not None:
             self._metrics_card.update_row("Live Speed", f"{latest.cpu_freq_mhz / 1000:.2f} GHz")
-            
+
         if latest.cpu_temp is not None:
-            self._metrics_card.update_row("Current Temp", f"{latest.cpu_temp:.1f} °C")
-            if latest.cpu_temp > self._max_temp:
-                self._max_temp = latest.cpu_temp
-                color = "#ff4444" if self._max_temp > 85 else None
-                self._metrics_card.update_row("Max Temp", f"{self._max_temp:.1f} °C", color)
-            
+            t_color = "#ff4444" if latest.cpu_temp > 85 else None
+            self._metrics_card.update_row("Current Temp", f"{latest.cpu_temp:.1f} °C", t_color)
+
+            peak_temp = latest.cpu_temp_max if latest.cpu_temp_max is not None else max(self._max_temp, latest.cpu_temp)
+            self._max_temp = peak_temp
+            max_color = "#ff4444" if peak_temp > 85 else None
+            self._metrics_card.update_row("Max Temp", f"{peak_temp:.1f} °C", max_color)
+
         self._usage_graph.set_data(self._usage_data)
         self._freq_graph.set_data(self._freq_data)
 
@@ -92,7 +94,8 @@ class CpuPage(QWidget):
         if not self.thread.isRunning():
             self.worker._stop_event.clear()
             self.thread.start()
-            self.timer.start(16) 
+            self.timer.start(250)
+ 
 
     def hideEvent(self, event):
         super().hideEvent(event)

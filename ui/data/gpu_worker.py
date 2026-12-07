@@ -1,5 +1,4 @@
 import threading
-import time
 from collections import deque
 
 from PySide6.QtCore import QObject, Signal
@@ -15,7 +14,7 @@ class GpuWorker(QObject):
     def __init__(self):
         super().__init__()
         self._stop_event = threading.Event()
-        self._data_queue = deque(maxlen=600)
+        self._data_queue = deque(maxlen=240)  # 60s at 4 Hz (0.25s)
 
         try:
             self._data = get_sampler()
@@ -28,9 +27,11 @@ class GpuWorker(QObject):
             self.finished.emit()
             return
 
-        time.sleep(1.0)
+        # Prime initial delta sample
         self._data.get_thermal_snapshot()
-        time.sleep(0.1)
+        if self._stop_event.wait(0.25):
+            self._cleanup()
+            return
 
         while not self._stop_event.is_set():
             thermal = self._data.get_thermal_snapshot()
@@ -38,12 +39,25 @@ class GpuWorker(QObject):
             worker_snap = GpuWorkerSnapshot(
                 gpus=thermal.gpus if thermal else [],
                 is_available=thermal.gpu_available if thermal else False,
-                igpu_name=thermal.igpu_name if thermal else None
+                igpu_name=thermal.igpu_name if thermal else None,
+                eco_mode=thermal.eco_mode if thermal else False,
             )
 
             self._data_queue.append(worker_snap)
-            time.sleep(0.1)
+            self._stop_event.wait(0.25)
 
+        self._cleanup()
+
+
+    def shutdown(self) -> None:
+        self._stop_event.set()
+
+    def _cleanup(self) -> None:
+        if self._data is not None and hasattr(self._data, "close"):
+            try:
+                self._data.close()
+            except Exception as e:
+                logger.error(f"Failed to close collector in GpuWorker: {e}")
         self.finished.emit()
 
     def drain_pending_snapshots(self) -> list[GpuWorkerSnapshot]:

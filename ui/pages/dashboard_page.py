@@ -135,12 +135,11 @@ class DashboardPage(QWidget):
                 t_color = "#ff4444" if snapshot.cpu_temp > 85 else None
                 card.update_row("Temp", f"{snapshot.cpu_temp:.1f} °C", t_color)
             else:
-                card.update_row("Temp", "Admin Required", "#ffbb33")
+                card.update_row("Temp", "N/A")
 
             card.update_row(
                 "Board",
-                snapshot.board_vendor if snapshot.board_vendor else "Admin Required",
-                "#ffbb33" if not snapshot.board_vendor else None,
+                snapshot.board_vendor if snapshot.board_vendor else "N/A",
             )
 
         # --- MEMORY CARD ---
@@ -191,10 +190,10 @@ class DashboardPage(QWidget):
 
                 card.update_row(
                     "iGPU",
-                    snapshot.igpu_name if snapshot.igpu_name else "Admin Required",
-                    "#ffbb33" if not snapshot.igpu_name else None,
+                    snapshot.igpu_name if snapshot.igpu_name else "N/A",
                     label_override="iGPU",
                 )
+
                 card.update_row(
                     "dGPU",
                     snapshot.dgpu_name if has_dgpu else "Standby / None",
