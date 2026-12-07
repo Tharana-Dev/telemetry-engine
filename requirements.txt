@@ -1,23 +1,13 @@
-# Core Engine Dependencies
-psutil==5.9.8
-nvidia-ml-py==12.535.133
+# Core Telemetry Engine (Zero third-party dependencies — pure Python + ctypes Win32/Linux /proc)
 
 # CLI Dependencies
 rich==13.7.1
+
+# GUI Dependencies
+PySide6==6.12.0
+pyqtgraph==0.13.3
 
 # Testing Dependencies
 pytest==9.1.1
 pluggy==1.7.0
 pytest-qt==4.5.0
-
-# GUI Dependencies (Phase 2 - Upcoming)
-PySide6==6.12.0
-pyqtgraph==0.13.3
-
-# Windows-Specific Dependencies (Required for WMI/Registry queries)
-wmi==1.5.1
-pywin32==306
-
-# Hardware Sensors (Pinned to a stable pre-1.0 release to avoid LibreHardwareMonitor DLL conflicts)
-WinTmp==1.0.0
-pythonnet==3.0.3
