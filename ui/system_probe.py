@@ -106,17 +106,18 @@ class GetData:
         self,
     ) -> tuple[DeviceType, bool, str, int | None]:
         try:
-            with BatterySnapshot() as batt:
-                data = batt.snapshot()
+            batt = BatterySnapshot()
+            data = batt.snapshot()
 
             if not data.present:
                 return (DeviceType.DESKTOP, False, "Mains AC", None)
 
-            power_source = "AC Power" if data.online else "Battery"
-            percent = round(data.capacity) if data.capacity is not None else None
+            power_source = "AC Power" if data.ac_online else "Battery"
+            percent = round(data.percent) if data.percent is not None else None
             return (DeviceType.LAPTOP, True, power_source, percent)
         except Exception:
             return (DeviceType.UNKNOWN, False, "Unknown", None)
+
 
     def _check_network_status(self) -> tuple[bool, str]:
         try:
