@@ -35,5 +35,6 @@ installer_output/
 *.zip
 nuitka-crash-report.xml
 telemetry-engine-linux
+app_packages/
 
 *.iss
