@@ -1,8 +1,6 @@
 import ctypes
-import getpass
 import platform
 import socket
-from ctypes import wintypes
 from dataclasses import dataclass
 from enum import Enum, auto
 
@@ -10,6 +8,7 @@ from syspulse import memory
 from syspulse.battery import BatterySnapshot
 from syspulse.hardware import build_hardware_info
 from syspulse.net_interfaces import InterfaceMonitor
+from ui.personalization import current_username
 
 
 class DeviceType(Enum):
@@ -100,35 +99,8 @@ class GetData:
             return 0.0
 
     def _get_username(self) -> str:
-        """Fetches the Windows Display Name natively via netapi32 (no subprocess)."""
-        try:
-            class USER_INFO_10(ctypes.Structure):
-                _fields_ = [
-                    ("usri10_name", wintypes.LPWSTR),
-                    ("usri10_comment", wintypes.LPWSTR),
-                    ("usri10_usr_comment", wintypes.LPWSTR),
-                    ("usri10_full_name", wintypes.LPWSTR),
-                ]
-
-            raw_user = getpass.getuser()
-            bufptr = ctypes.c_void_p()
-            netapi32 = ctypes.WinDLL("netapi32.dll", use_last_error=True)
-
-            res = netapi32.NetUserGetInfo(None, raw_user, 10, ctypes.byref(bufptr))
-            if res == 0:
-                info = ctypes.cast(bufptr, ctypes.POINTER(USER_INFO_10)).contents
-                full_name = info.usri10_full_name
-                netapi32.NetApiBufferFree(bufptr)
-                if full_name and full_name.strip():
-                    return full_name.strip()
-        except Exception:
-            pass
-
-        name = getpass.getuser() or "User"
-        if "\\" in name:
-            name = name.rsplit("\\", 1)[-1]
-        name = name.strip() or "User"
-        return name[:1].upper() + name[1:]
+        """Fetches the Windows Display Name via personalization helper."""
+        return current_username()
 
     def _detect_device_and_power(
         self,
@@ -156,3 +128,4 @@ class GetData:
             pass
 
         return False, "Offline"
+

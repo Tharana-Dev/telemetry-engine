@@ -10,9 +10,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ui.personalization import current_theme, greeting_for_now
+from ui.personalization import current_theme, current_username, greeting_for_now
 from ui.system_probe import SystemProfile
 from ui.theme import ThemeFonts
+
 
 class AmbientWaveWidget(QWidget):
     """A smooth, glowing waveform that breathes across the screen."""
@@ -59,6 +60,7 @@ class AmbientWaveWidget(QWidget):
             rect = QRectF(x, y, bar_width - spacing, bar_height)
             painter.drawRoundedRect(rect, 3, 3)
 
+
 class LaunchpadPanel(QWidget):
     """Right-hand launchpad showing native syspulse engine status and App Guide."""
 
@@ -89,7 +91,7 @@ class LaunchpadPanel(QWidget):
         text_col = QVBoxLayout()
         text_col.setSpacing(4)
 
-        self._greeting_lbl = QLabel("System Telemetry", self)
+        self._greeting_lbl = QLabel(f"{greeting_for_now()}, {current_username()}", self)
         self._greeting_lbl.setStyleSheet(
             f"color: {current_theme().text};"
             f"font-size: {ThemeFonts.SIZE_HERO}px;"
@@ -291,8 +293,8 @@ class LaunchpadPanel(QWidget):
         link_style = f"style='color: {theme.highlight}; text-decoration: none; font-weight: bold;'"
         self._dev_body.setText(
             f"Created by <b>Tharana Nimsara</b><br>"
-            f"<a href='https://github.com/Tharana-dev' {link_style}>GitHub</a> &nbsp;|&nbsp; "
-            f"<a href='http://tharana-dev.vercel.app/' {link_style}>Website</a>"
+            f"<a href='https://github.com' {link_style}>GitHub</a> &nbsp;|&nbsp; "
+            f"<a href='http://vercel.app' {link_style}>Website</a>"
         )
 
         # 4. Ambient Wave
@@ -305,7 +307,8 @@ class LaunchpadPanel(QWidget):
         if device_word == "unknown":
             device_word = "system"
 
-        self._greeting_lbl.setText(f"{greeting_for_now()}, {profile.username}")
+        username = profile.username or current_username()
+        self._greeting_lbl.setText(f"{greeting_for_now()}, {username}")
         self._subtitle_lbl.setText(
             f"Your {device_word} is ready — jump into a live sector "
             f"or open the full monitor."

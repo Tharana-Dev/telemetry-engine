@@ -1,6 +1,9 @@
 """Runtime personalization: theme palettes, greetings, monogram helpers."""
 from __future__ import annotations
 
+import ctypes
+import getpass
+import os
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -55,23 +58,56 @@ class Personalization(QObject):
         self._theme_index = index
         self.theme_changed.emit()
 
+
 _PERSONALIZATION = Personalization()
+
 
 def personalization() -> Personalization:
     return _PERSONALIZATION
 
+
 def current_theme() -> ThemePalette:
     return _PERSONALIZATION.theme
 
+
 def greeting_for_now() -> str:
     hour = datetime.now().hour
-    if 5 <= hour < 12: return "Good morning"
-    if 12 <= hour < 17: return "Good afternoon"
-    if 17 <= hour < 22: return "Good evening"
+    if 5 <= hour < 12:
+        return "Good morning"
+    if 12 <= hour < 17:
+        return "Good afternoon"
+    if 17 <= hour < 22:
+        return "Good evening"
     return "Working late"
+
 
 def monogram_for(text: str) -> str:
     for ch in (text or "").strip():
         if ch.isalnum():
             return ch.upper()
     return "★"
+
+
+def current_username() -> str:
+    """Fetches Windows Display Name (Local, MSA, or Domain) with fast fallbacks."""
+    try:
+        secur32 = ctypes.WinDLL("secur32.dll", use_last_error=True)
+        size = ctypes.c_ulong(0)
+        # 3 = EXTENDED_NAME_FORMAT.NameDisplay
+        secur32.GetUserNameExW(3, None, ctypes.byref(size))
+        if size.value > 0:
+            buf = ctypes.create_unicode_buffer(size.value)
+            if secur32.GetUserNameExW(3, buf, ctypes.byref(size)) and buf.value.strip():
+                return buf.value.strip()
+    except Exception:
+        pass
+
+    try:
+        name = getpass.getuser()
+    except Exception:
+        name = os.environ.get("USERNAME") or os.environ.get("USER") or "User"
+
+    if "\\" in name:
+        name = name.rsplit("\\", 1)[-1]
+    name = name.strip() or "User"
+    return name[:1].upper() + name[1:]

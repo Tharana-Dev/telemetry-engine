@@ -11,12 +11,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ui.personalization import current_theme, monogram_for
+from ui.personalization import current_theme, current_username, monogram_for
 from ui.system_probe import DeviceType, SystemProfile
 from ui.theme import StyleSheets, ThemeFonts
 
 _LAPTOP_SVG = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+<svg xmlns="http://w3.org" viewBox="0 0 24 24" fill="none"
      stroke="__ACCENT__" stroke-width="1.8"
      stroke-linecap="round" stroke-linejoin="round">
   <rect x="3" y="4" width="18" height="12" rx="2" ry="2" />
@@ -27,7 +27,7 @@ _LAPTOP_SVG = """
 """.strip()
 
 _DESKTOP_SVG = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+<svg xmlns="http://w3.org" viewBox="0 0 24 24" fill="none"
      stroke="__ACCENT__" stroke-width="1.8"
      stroke-linecap="round" stroke-linejoin="round">
   <rect x="2" y="4" width="13" height="10" rx="1.5" />
@@ -40,7 +40,7 @@ _DESKTOP_SVG = """
 """.strip()
 
 _UNKNOWN_SVG = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+<svg xmlns="http://w3.org" viewBox="0 0 24 24" fill="none"
      stroke="__ACCENT__" stroke-width="1.8"
      stroke-linecap="round" stroke-linejoin="round">
   <rect x="3" y="4" width="18" height="6" rx="1.5" />
@@ -115,7 +115,7 @@ class _SpecRow(QWidget):
 
         layout.addWidget(self.key_lbl)
         layout.addWidget(self._val_lbl, 1)
-        
+
         self.refresh_theme()
 
     def refresh_theme(self):
@@ -143,21 +143,12 @@ class IdentityPanel(QFrame):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("IdentityPanel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._profile: SystemProfile | None = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(14)
-
-        # Inside IdentityPanel.__init__:
-        self.setObjectName("IdentityPanel")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-
-        # Inside _init_power_box:
-        self.power_box = QFrame(self)
-        self.power_box.setObjectName("PowerBox")
-        self.power_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-
 
         self._init_header(layout)
         self._divider1 = self._make_divider()
@@ -182,7 +173,8 @@ class IdentityPanel(QFrame):
         parent_layout.addWidget(self.section_lbl)
 
         # Personal monogram avatar
-        self._monogram = QLabel("★", self)
+        initial_user = current_username()
+        self._monogram = QLabel(monogram_for(initial_user), self)
         self._monogram.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._monogram.setFixedSize(72, 72)
         parent_layout.addWidget(self._monogram)
@@ -209,7 +201,7 @@ class IdentityPanel(QFrame):
     # ------------------------------------------------------------------ footer
 
     def _init_footer(self, parent_layout: QVBoxLayout) -> None:
-        self._personal_footer = QLabel("—", self)
+        self._personal_footer = QLabel(f"Signed in as {current_username()}", self)
         self._personal_footer.setFixedHeight(20)
         parent_layout.addWidget(self._personal_footer)
 
@@ -247,6 +239,9 @@ class IdentityPanel(QFrame):
 
     def _init_power_box(self, parent_layout: QVBoxLayout) -> None:
         self.power_box = QFrame(self)
+        self.power_box.setObjectName("PowerBox")
+        self.power_box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
         box_layout = QVBoxLayout(self.power_box)
         box_layout.setContentsMargins(12, 10, 12, 10)
         box_layout.setSpacing(8)
@@ -313,7 +308,7 @@ class IdentityPanel(QFrame):
     def refresh_theme(self) -> None:
         """Re-render the parts of this panel tinted by the current theme."""
         theme = current_theme()
-        
+
         # 1. Panel Background
         self.setStyleSheet(f"""
             QFrame#IdentityPanel {{
@@ -322,14 +317,12 @@ class IdentityPanel(QFrame):
                 border-radius: 12px;
             }}
         """)
-        
-        # 2. Static Labels (Now crisp and readable instead of hidden by theme.border!)
+
+        # 2. Static Labels
         self.section_lbl.setStyleSheet(
-            f"color: {theme.highlight};"
+            f"background: transparent; color: {theme.highlight};"
             f"font-size: {ThemeFonts.SIZE_CAPTION}px;"
-            "font-weight: 800;"
-            "letter-spacing: 1.5px;"
-            "border: none;"
+            "font-weight: 800; letter-spacing: 1.5px; border: none;"
         )
         self._title_lbl.setStyleSheet(
             f"color: {theme.text};"
@@ -344,12 +337,12 @@ class IdentityPanel(QFrame):
             "letter-spacing: 0.3px;"
             "border: none;"
         )
-        
+
         # 3. Dividers
         divider_style = f"background-color: {theme.border}; border: none;"
         self._divider1.setStyleSheet(divider_style)
         self._divider2.setStyleSheet(divider_style)
-        
+
         # 4. Scoped Power Box
         self.power_box.setStyleSheet(f"""
             QFrame#PowerBox {{
@@ -377,22 +370,16 @@ class IdentityPanel(QFrame):
             "border: none;"
         )
 
-        self.section_lbl.setStyleSheet(
-            f"background: transparent; color: {theme.highlight};"
-            f"font-size: {ThemeFonts.SIZE_CAPTION}px;"
-            "font-weight: 800; letter-spacing: 1.5px; border: none;"
-        )
-
-
         # 5. Spec Rows
         for row in [self._row_hostname, self._row_cpu, self._row_ram, self._row_uptime]:
             row.refresh_theme()
-        
+
         # 6. Monogram & Icon
         self._refresh_monogram()
-        
+
         if self._profile is not None:
             self.update_profile(self._profile)
+
     # ------------------------------------------------------------------ update
 
     def update_profile(self, profile: SystemProfile) -> None:
@@ -405,9 +392,10 @@ class IdentityPanel(QFrame):
         self._device_icon.load(QByteArray(raw_svg.encode("utf-8")))
 
         # Personal touches.
-        self._monogram.setText(monogram_for(profile.username))
-        self._personal_footer.setText(f"Signed in as {profile.username}")
-        
+        username = profile.username or current_username()
+        self._monogram.setText(monogram_for(username))
+        self._personal_footer.setText(f"Signed in as {username}")
+
         self._title_lbl.setText(profile.device_type.label)
         self._os_badge.setText(f"{profile.os_name} {profile.os_release}")
         self._os_badge.setStyleSheet(
@@ -428,7 +416,7 @@ class IdentityPanel(QFrame):
 
         if is_laptop_battery:
             is_ac = profile.power_source == "AC Power"
-            badge_color = theme.highlight if is_ac else "#F59E0B" # Highlight or Amber
+            badge_color = theme.highlight if is_ac else "#F59E0B"  # Highlight or Amber
 
             self._src_badge.setText(profile.power_source)
             self._src_badge.setStyleSheet(
