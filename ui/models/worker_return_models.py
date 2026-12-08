@@ -26,10 +26,13 @@ class DashboardSnapshot:
     ram_used_pct: float | None = None
 
     igpu_name: str | None = None
+    igpu_temp: float | None = None
+    igpu_usage_pct: int | None = None
     dgpu_name: str | None = None
     gpu_temp: float | None = None
     gpu_usage_pct: int | None = None
     gpu_power_w: float | None = None
+
 
     battery_capacity: int | None = None
     battery_status: str | None = None

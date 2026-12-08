@@ -200,11 +200,11 @@ class DashboardPage(QWidget):
                     "#00ff00" if has_dgpu else None,
                     label_override="dGPU",
                 )
-                if snapshot.gpu_temp is not None:
-                    g_color = "#ff4444" if snapshot.gpu_temp > 85 else None
-                    card.update_row("Temp", f"{snapshot.gpu_temp:.1f} °C", g_color, label_override="Temp")
+                if snapshot.igpu_temp is not None:
+                    g_color = "#ff4444" if snapshot.igpu_temp > 85 else None
+                    card.update_row("Temp", f"{snapshot.igpu_temp:.1f} °C", g_color, label_override="Temp")
                 else:
-                    card.update_row("Temp", "--", label_override="Temp")
+                    card.update_row("Temp", "Firmware Limitation", label_override="Temp")
 
         # --- BATTERY CARD ---
         if "Battery" in self.cards:

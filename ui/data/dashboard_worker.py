@@ -59,16 +59,25 @@ class DashboardDataCollector(QObject):
             ram_pct = mem.used_pct if mem else None
 
             # GPU
-            igpu = thermal.igpu_name if thermal else None
+            igpu_obj = (
+                next((g for g in thermal.gpus if g.is_igpu is True), None)
+                if thermal and thermal.gpus
+                else None
+            )
+            igpu = igpu_obj.name if igpu_obj else (thermal.igpu_name if thermal else None)
+            igpu_temp = igpu_obj.temperature_c if igpu_obj else None
+            igpu_usage = igpu_obj.utilization_pct if igpu_obj else None
+
             dgpu_obj = (
                 next((g for g in thermal.gpus if g.is_igpu is False), None)
                 if thermal and thermal.gpus
                 else None
             )
             dgpu = dgpu_obj.name if dgpu_obj else None
-            gpu_temp = thermal.gpu_temp if thermal else None
-            gpu_usage = thermal.gpu_usage if thermal else None
-            gpu_power = thermal.gpu_power_watts if thermal else None
+            gpu_temp = dgpu_obj.temperature_c if dgpu_obj else None
+            gpu_usage = dgpu_obj.utilization_pct if dgpu_obj else None
+            gpu_power = dgpu_obj.power_w if dgpu_obj else None
+
 
             # Battery
             batt_cap = battery.capacity if battery else None
@@ -118,6 +127,8 @@ class DashboardDataCollector(QObject):
                 ram_used_gb=ram_used,
                 ram_used_pct=ram_pct,
                 igpu_name=igpu,
+                igpu_temp=igpu_temp,
+                igpu_usage_pct=igpu_usage,
                 dgpu_name=dgpu,
                 gpu_temp=gpu_temp,
                 gpu_usage_pct=gpu_usage,
