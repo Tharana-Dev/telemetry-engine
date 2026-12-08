@@ -1,10 +1,10 @@
 # Telemetry Engine
 
-A high-performance, cross-platform system telemetry engine written in Python. It extracts deep system metrics by hooking directly into the Linux kernel virtual filesystem (`/proc` and `/sys`), and utilizes `psutil`, WMI, and `winreg` for deep hardware discovery on Windows. 
+A high-performance, cross-platform system telemetry engine written in Python. It extracts deep system metrics by hooking directly into the Linux kernel virtual filesystem (`/proc` and `/sys`), and powers Windows telemetry through **`syspulse`**—a custom, **zero-dependency engine** built on native Win32, PDH, DXGI, WLAN, and `nvml.dll` `ctypes` bindings with **zero Administrator privileges required**.
 
 The project features two frontends:
 1. **CLI**: Built using `rich` and a non-blocking Producer/Consumer threading model, ensuring the UI renders smoothly at 4Hz regardless of hardware polling delays.
-2. **GUI**: Built with `PySide6` and `pyqtgraph`, featuring a cyberpunk-inspired, dynamically themed dark-mode interface with 60FPS live graphs, dual-timer data decoupling, and a live background notification system.
+2. **Telemetry Mission Control (GUI)**: Built with `PySide6` and `pyqtgraph`, featuring a responsive, dynamically themed dark-mode interface with 60FPS live graphs, dual-timer data decoupling, and interactive sparkline cards.
 
 ---
 
@@ -13,209 +13,272 @@ The project features two frontends:
 | Version | Milestone | Key Additions |
 | :--- | :--- | :--- |
 | `v0.1.x` | Linux Core | Direct `/proc` parsing for CPU and Memory. Abstract Base Class (HAL). |
-| `v0.2.x` | Battery & Thermal | ACPI battery parsing, NVML (`pynvml`) integration, `lm-sensors` JSON parsing. |
+| `v0.2.x` | Battery & Thermal | ACPI battery parsing, NVML integration, `lm-sensors` JSON parsing. |
 | `v0.3.x` | Disk & Network | `/proc/diskstats` and `/proc/net/dev` delta math. |
 | `v0.5.x` | Unified Architecture | Replaced custom Enums with standard exceptions. Centralized error boundary. Rotating file logger. |
 | `v0.9.x` | CLI & Threading | `rich.live` dashboard, dynamic progress bars, Producer/Consumer threading. |
-| `v1.0.x` | Universal Engine | Complete Windows support via `psutil`, `wmi`, `winreg`, and `WinTmp`. Graceful privilege degradation. |
-| `v1.1.x` | **UI Architecture** | Complete PySide6 GUI overhaul. 7 functional pages, LiveGraphs, StatCards, dual-timer data fetching. |
-| `v1.2.x` | **Live Alerts & Theme Packs** | **Background notification engine (strikes, cooldowns, resolution), NotificationPage UI, and 5-color Theme Pack system replacing single-accent theming.** |
-
----
+| `v1.0.x` | Universal Engine | Initial Windows support via `psutil`, `wmi`, `winreg`, and `WinTmp` with graceful privilege degradation. |
+| `v1.1.x` | UI Architecture | Complete PySide6 GUI overhaul. Functional pages, `LiveGraph`s, `StatCard`s, dual-timer data fetching. |
+| `v1.2.x` | Theme Packs | 5-color Theme Pack system replacing single-accent theming. |
+| `v2.0.0` | **Zero-Dependency `syspulse` & Telemetry Mission Control** | **Replaced all third-party Windows telemetry libraries (`psutil`, `wmi`, `pynvml`, `WinTmp`, `winreg`) with pure `ctypes` Win32/PDH/DXGI/WLAN/NVML bindings (`syspulse/`). Eliminated all UAC Admin requirements. Upgraded the GUI to Telemetry Mission Control with interactive sparkline cards, iGPU/dGPU hot-swap, Wi-Fi SSID/signal & IP/MAC discovery, ICMP link quality, and multi-drive/adapter selectors.** |
 
 ## 🖥️ Platform Support
 
-- **Backend Engine (`engine/`)**: Fully cross-platform. Supports deep hardware extraction on both **Windows** (via `psutil`, `wmi`, `winreg`, `WinTmp`) and **Linux** (via direct `/proc` and `/sys` kernel hooking).
-- **CLI (`cli/`)**: Fully cross-platform. Runs natively on Windows, Linux, and macOS.
-- **GUI (`ui/`)**: Currently optimized for **Windows** (Windows 10/11). While the PySide6 frontend is technically cross-platform, the current hardware fallbacks, Admin elevation manifest (`.exe`), and sensor error handling (WinTmp/WMI) are specifically designed for the Windows ecosystem. Linux/macOS GUI support is planned for a future release.
+- **Backend Engine (`engine/` & `syspulse/`)**: Fully cross-platform.
+  - **Windows**: Powered by **`syspulse`**, a 100% zero-dependency native telemetry package written in pure Python `ctypes`—eliminating `psutil`, `wmi`, `pynvml`, `WinTmp`, and `winreg` completely, with **zero Administrator/UAC elevation required**.
+  - **Linux**: Hooks directly into `/proc` and `/sys` kernel virtual filesystems with zero external system daemons required.
+- **CLI (`cli/`)**: Fully cross-platform. Runs natively on Windows (`Windows Native (syspulse)`), Linux, and macOS.
+- **Telemetry Mission Control (`ui/`)**: Optimized for **Windows** (Windows 10/11). Uses the zero-dependency `syspulse` backend and native Win32 system probes (`GetTickCount64`, `MessageBoxW`, `ms-settings:` deep links). Linux/macOS GUI support is planned for a future release.
 
 ---
 
 ## 🔥 Key Features
 
-### Backend & Architecture
-- **Cross-Platform Hardware Abstraction Layer (HAL):** Built on an Abstract Base Class (ABC) contract. The UI asks for metrics without caring if the data comes from Linux kernel files, C-bindings, or Windows C-APIs.
-- **Deep Hardware Discovery:** On Windows, uses `winreg` to extract the exact CPU model string and `wmi` to query the motherboard model and iGPU name—all without requiring Admin rights.
-- **Linux Kernel-Direct Hooking:** Reads natively from `/proc/stat`, `/proc/meminfo`, `/proc/diskstats`, `/proc/net/dev`, and `/sys/class/power_supply/`.
-- **Graceful Privilege Degradation:** On Windows, CPU temperature extraction (`WinTmp`) requires Administrator privileges. If run as a standard user, the engine logs a single warning, alerts the UI, and continues serving all other metrics perfectly.
-- **WMI Fallback for AMD:** If `WinTmp` fails to read CPU temps on older AMD Ryzen chips, the engine seamlessly falls back to the Windows ACPI Thermal Zone via WMI.
+### Zero-Dependency `syspulse` Engine (Windows Native `ctypes`)
+- **Zero Third-Party Telemetry Libraries:** Removed `psutil`, `wmi`, `pynvml`, `WinTmp`, and `winreg` entirely. Every Windows metric is queried directly through OS DLLs using strict `ctypes.Structure`/`Union` memory layouts, cached `WinDLL(..., use_last_error=True)` loaders (`load_dll`), and leak-proof `WinHandle` context managers (`__enter__`/`__exit__`) that guard against `None` and `INVALID_HANDLE_VALUE` (`-1`).
+- **Zero Administrator Privileges Required:** Eliminated `WinTmp`, `WinRing0` kernel drivers, and `IsUserAnAdmin()` checks. CPU temperatures, live Turbo clocks, motherboard/BIOS metadata, and GPU telemetry all operate in standard non-elevated user sessions.
+- **CPU Utilization & Live Turbo Clocks (`kernel32.dll`, `powrprof.dll`, `pdh.dll`):**
+  - Computes real-time utilization via 64-bit `FILETIME` bitwise delta math on `GetSystemTimes`.
+  - Queries nominal `MaxMhz` across logical cores once at boot via `CallNtPowerInformation` (Level `11`, `_PROCESSOR_POWER_INFORMATION`).
+  - Polls `\Processor Information(_Total)\% Processor Performance` via PDH (`PdhOpenQueryW` / `PdhGetFormattedCounterValue`) to compute real-time Turbo Boost and idle downclocking speeds (`Base MHz × PDH % / 100`).
+- **Physical Memory (`kernel32.dll`):** Binds `GlobalMemoryStatusEx` (`_MEMORYSTATUSEX`) to report exact OS byte counts (`total`, `available`, `used`, `free`) and percentage utilization with `ctypes.get_last_error()` propagation.
+- **Live Battery Wattage & Hardware Health (`powrprof.dll`, `setupapi.dll`, `kernel32.dll`):**
+  - Calls `CallNtPowerInformation` (Level `5`, `_SYSTEM_BATTERY_STATE`) for real-time charge percentage, AC/charging/discharging flags, remaining capacity (`mWh`), time remaining, and live charge/discharge wattage (`mW ➔ W`), filtering Windows unknown sentinels (`0xFFFFFFFF`, `0x80000000`).
+  - Enumerates ACPI battery device interfaces via `SetupDiGetClassDevsW` ➔ `CreateFileW` ➔ `DeviceIoControl` (`IOCTL_BATTERY_QUERY_TAG` & `IOCTL_BATTERY_QUERY_INFORMATION`) to read `DesignedCapacity`, `FullChargedCapacity`, wear health percentage, chemistry, and cycle counts with zero WMI COM overhead.
+- **Native Hardware Discovery & DXGI GPU Enumeration (`advapi32.dll`, `dxgi.dll`):**
+  - Queries CPU marketing names, vendors, base speeds (`CentralProcessor\0`), and motherboard/BIOS strings (`System\BIOS`) via native `RegOpenKeyExW` / `RegQueryValueExW` two-pass UTF-16 decoding.
+  - Enumerates physical GPUs via raw DXGI COM vtable bindings (`CreateDXGIFactory1`, `vtable[12]` `EnumAdapters1`, `vtable[10]` `GetDesc1`, `vtable[2]` `Release`), masking `DXGI_ADAPTER_FLAG_SOFTWARE` to exclude Microsoft Basic Render Driver, resolving PCI vendor IDs (`pci_vendors.json`), formatting `AdapterLuid` tags (`luid_0xXXXXXXXX_0xXXXXXXXX`), and applying zero-false-positive iGPU vs. dGPU classification rules.
+- **Universal Multi-Vendor GPU, ACPI Thermal & Eco Mode Hot-Swap (`pdh.dll`, `nvml.dll`):**
+  - Polls `\GPU Engine(*)\Utilization Percentage` (`3D`, `VideoDecode`), `\GPU Adapter Memory(*)\Dedicated Usage` & `Shared Usage`, and `\Thermal Zone Information(*)\Temperature` (Kelvin-to-Celsius conversion with session-wide `cpu_temp_max` tracking) in a single `PdhCollectQueryData` pass across Intel, AMD, NVIDIA, and Qualcomm hardware.
+  - Dynamically binds `nvml.dll` via `ctypes` (`nvmlUtilization_t`, `nvmlMemory_t`) for NVIDIA discrete GPU core temperature, board power (`W`), fan speed (`%`), and core/memory clocks (`MHz`).
+  - Automatically detects hybrid laptop **Eco Mode** (when `nvml.dll` is installed but the dGPU is powered off) and re-probes every 3 seconds to support mid-session **Eco ⇄ Standard** GPU hot-swapping without restarting the app.
+- **Hotplug-Resilient Multi-Drive Storage (`kernel32.dll`, `pdh.dll`):**
+  - Enumerates mounted volumes and queries capacity via `GetDiskFreeSpaceExW` with native `OSError` subclass preservation (`FileNotFoundError`, `PermissionError`).
+  - Polls `\LogicalDisk(*)\Disk Read Bytes/sec` and `Disk Write Bytes/sec` via `PdhGetFormattedCounterArrayW`, gracefully handling USB hotplug/unplug warning codes (`0x800007D1`–`0x800007D8`) and unmounted `HarddiskVolume*` partitions.
+- **Deep Network, Wi-Fi SSID/Signal & ICMP Link Quality (`iphlpapi.dll`, `ws2_32.dll`, `wlanapi.dll`):**
+  - Enumerates physical NICs via `GetIfTable2` / `FreeMibTable` (`MIB_IF_ROW2`, filtering `HardwareInterface` + Ethernet/Wi-Fi `IfType`) for real-time `bps` throughput, byte/packet counters, and error/drop counters.
+  - Runs a non-blocking daemon `PingMonitor` (`IcmpCreateFile`, `IcmpSendEcho`, `IcmpCloseHandle`) to measure RTT latency (`ms`), rolling RFC-style jitter (`ms`), and packet loss (`%`), pausing automatically when all interfaces are `DOWN`.
+  - Runs an event-driven background address worker (`GetAdaptersAddresses` + `SendARP`) to resolve local IPv4, adapter MAC, default gateway IPv4, and gateway ARP MAC—refreshing immediately on link-state transitions and every 30 minutes for DHCP updates while masking link-local APIPA (`169.254.*`) addresses.
+  - Queries connected Wi-Fi SSID and `wlanSignalQuality` (`0–100%`) strictly on `UP` `IEEE80211` interfaces via `WlanOpenHandle` / `WlanQueryInterface`, surfacing a one-time Win32 `MessageBoxW` prompt to open `ms-settings:privacy-location` if Windows 11 Location Services blocks access (`ERROR_ACCESS_DENIED`).
 
-### User Interface (GUI)
-- **Dual-Timer Decoupling:** The UI uses two independent timers. A 30ms timer renders graphs at 60FPS, while a 1000ms timer updates the text `StatCards` exactly once per second, preventing flickering and saving CPU cycles.
-- **Reusable Component Library:** Extracted `LiveGraph` (PyQtGraph) and `StatCard`/`DashboardCard` widgets, allowing rapid development of new hardware pages without duplicating QSS or layout code.
-- **5-Color Theme Pack System:** The `Personalization` singleton broadcasts `theme_changed` signals when the user selects a theme from the sidebar. Each theme is a 5-color pack (`bg`, `surface`, `text`, `highlight`, `border`) that instantly recolors every SVG, graph pen, QSS stylesheet, and notification card across the entire app.
-- **Dynamic Multi-GPU Support:** The GPU page automatically detects and generates cards for every available NVIDIA GPU (or falls back to the iGPU if no dGPU is present).
-- **Zero-Garbage-Collection Crashes:** Graph widgets are bound to class scope (rather than factory functions) to prevent PySide6 C++ memory pointers from being prematurely destroyed.
-- **Thread-Safe Data Pipeline:** Background `QThread` workers poll hardware at 10Hz, pushing data into a thread-safe `deque`. The UI thread safely drains the queue without blocking the event loop.
-- **Minimize-Aware Workers:** Page workers auto-pause on page navigation but continue running while the window is minimized, ensuring continuous data collection and graph continuity.
+### Cross-Platform HAL & Linux Core
+- **Hardware Abstraction Layer (`engine/`):** Built on `BaseSystemCollector` (ABC) and strict `@dataclass` contracts (`engine/models.py`). Both Linux and Windows adapters expose identical data schemas and lifecycle `close()` hooks to the CLI and GUI layers.
+- **Linux Kernel-Direct Hooking:** Reads natively from `/proc/stat`, `/proc/meminfo`, `/proc/diskstats`, `/proc/net/dev`, and `/sys/class/power_supply/` with unified error boundaries and rotating file logs.
 
-### Notification Engine
-- **Background Alert Worker:** A dedicated `NotificationWorker` runs for the entire app lifetime on its own `QThread` (3-second poll interval, ~0.16% of one CPU core). It continues monitoring even when the window is minimized or the user is on a different page.
-- **Strike-Based Debouncing:** Alerts require the condition to hold for 10 consecutive polls (30 seconds) before firing. This filters out transient spikes (e.g., opening a window).
-- **5-Minute Cooldowns:** After firing, an alert enters a cooldown to prevent spam. If the condition persists, it will fire again after 5 minutes.
-- **Three-Tier Severity System:** `INFO`, `WARNING`, `CRITICAL`. Battery and disk have dual-tier logic — at `BATTERY_CRITICAL`, the `BATTERY_LOW` warning is cleared to prevent dual-fire spam.
-- **Auto-Resolution:** When a condition clears, the worker emits `notification_cleared`, and the UI marks the card as "✓ RESOLVED" (history is preserved).
-- **Live Notification Feed:** The `NotificationPage` shows a scrollable, severity-color-coded feed of all alerts with `[SOURCE]` tags, timestamps, and a "Clear Resolved" button.
-- **In-Memory Session Storage:** Notifications are stored in memory for the session only. No disk persistence (planned for v1.3.x).
+### Telemetry Mission Control (GUI)
+- **Interactive Mission-Control Dashboard:** A 3×2 grid of clickable `DashboardCard`s wired to page navigation, featuring dynamic status pills (`NOMINAL`, `HIGH`, `AC POWER`, `CONNECTED`, `HYBRID`, `DISCRETE`), `QPainter` rolling sparklines with gradient fills, 3 telemetry sub-rows per card, and an interactive **`iGPU ⇄ dGPU`** flip toggle on hybrid systems.
+- **Dual-Timer Decoupling & Responsive Scroll Layout:** A 30ms timer renders `PyQtGraph` charts at 60FPS while a 1000ms timer updates text `StatCard`s once per second. Pages are wrapped in theme-aware `QScrollArea`s (`900×620` minimum bounds, auto-maximized on `≤ 1440×900` displays) so graphs and cards never clip on smaller screens.
+- **Multi-GPU, Multi-Drive & Multi-Adapter Selectors:** Theme-aware `QComboBox` selectors on the GPU, Disk, and Network pages backed by independent 60-second rolling history buffers for instant switching, plus 1-second rolling I/O averaging on Disk to capture sub-second NVMe bursts.
+- **5-Color Theme Pack System:** The `Personalization` singleton broadcasts `theme_changed` signals when selecting a theme from the sidebar, instantly recoloring every SVG, graph pen, QSS stylesheet, and scrollbar across the app.
+- **Clean Multi-Page & Handle Teardown:** Graph widgets are bound to class scope to avoid PySide6 C++ GC crashes, while `WelcomeWindow.closeEvent()` shuts down all page workers and closes underlying PDH/NVML/ICMP handles cleanly.
 
----
+## ⚠️ Known Limitations & Hardware/Firmware Constraints
 
-## ⚠️ Known Limitations
+- **Hardware & Firmware Sensor Visibility (`Firmware Limitation`):**
+  - **Embedded Controller (EC) & Fan Tachometers:** On almost all laptops, physical cooling fans are governed directly by the motherboard's Embedded Controller (EC) rather than standard OS or GPU driver interfaces. Both `nvml.dll` and Windows PDH counters cleanly display `Firmware Limitation` for laptop GPU fan speeds rather than failing.
+  - **Integrated & Mobile GPU Clocks / Board Power:** Windows PDH (`\GPU Engine(*)` & `\GPU Adapter Memory(*)`) exposes universal utilization and memory allocation across all vendors, but does not expose core/memory clock frequencies (`MHz`), die temperatures (`°C`), or board wattage (`W`) for integrated GPUs (Intel UHD/Iris/Arc iGPUs, AMD Radeon Graphics, Qualcomm Adreno) or non-NVIDIA discrete GPUs. Additionally, some laptop OEMs lock power-draw or clock telemetry in VBIOS even on NVIDIA dGPUs (`> 250.0W` spurious readings are automatically filtered out).
+  - **Battery Cycle Count & Electrical Rate:** Depending on OEM ACPI `_BIX` / `_BIF` firmware tables, some laptop batteries do not report `CycleCount` or instantaneous charge/discharge wattage (`rate_mw` returned as `0x80000000` unknown sentinel), causing those specific rows to display `Firmware limitation`.
+- **Windows ACPI Thermal Zone Granularity (Zero-Admin Trade-Off):**
+  - Because `v2.0` completely removed `WinTmp` and `WinRing0` kernel drivers to eliminate Administrator/UAC requirements and antivirus false positives, Windows CPU temperatures are read natively via PDH ACPI Thermal Zones (`\Thermal Zone Information(*)\Temperature`).
+  - ACPI thermal zones reflect motherboard/chassis thermal sensors exposed by OEM BIOS firmware rather than direct per-core CPU MSR die diodes, which typically read **10–20°C lower** than peak die temperatures—or display `Firmware Limitation` if the motherboard ACPI table exposes no active thermal zones.
+- **Hybrid Laptop GPU Routing & Eco Mode:**
+  - **NVIDIA Optimus / Windows Graphics Routing:** On hybrid laptops, Windows silently routes standard desktop and OpenGL/DirectX workloads to the iGPU to conserve battery, causing the dGPU to show `0%` utilization until a 3D workload is explicitly assigned to the high-performance GPU in Windows Graphics Settings.
+  - **Eco Mode Power-Off Behavior:** When a laptop MUX/utility (such as Armoury Crate or G-Helper) switches to **Eco Mode**, Windows completely cuts PCIe power to the discrete GPU. `syspulse` detects this state (`Eco Mode`), marks the dGPU as powered off, and automatically re-probes every **3 seconds** so switching back to **Standard Mode** restores live dGPU telemetry mid-session without restarting the app.
+- **Windows 11 Wi-Fi SSID Location Permission (`ERROR_ACCESS_DENIED`):**
+  - Starting with Windows 11 24H2, Microsoft restricts `WlanQueryInterface` (`wlanapi.dll`) from returning the connected Wi-Fi SSID and signal strength unless **Location Services** is enabled for desktop applications.
+  - If blocked, `syspulse` gracefully degrades (`SSID` and `Signal Strength` rows stay hidden while throughput, ping, and IP/MAC metrics continue normally) and triggers a non-blocking prompt once per session offering to open `ms-settings:privacy-location`.
+- **Network Link-Local & Virtual Adapter Filtering:**
+  - `InterfaceMonitor` strictly filters for physical hardware adapters (`HardwareInterface == True` and Ethernet/Wi-Fi `IfType`), intentionally excluding virtual adapters (WSL, Hyper-V, VPN tunnels, Loopback, and Bluetooth PAN).
+  - Disconnected adapters or interfaces holding link-local APIPA addresses (`169.254.*`) automatically mask their IPv4 and gateway fields to prevent stale network values from displaying.
+- **Telemetry Mission Control (`ui/`)**: **Windows only** (Windows 10/11). Built directly around the native `syspulse` engine and Win32 system APIs (`GetTickCount64`, `MessageBoxW`, `ms-settings:` deep links).
 
-- **Windows Thermal Sensors:** 
-  - **Admin Required:** Windows blocks raw CPU MSR reads. `WinTmp` requires Administrator privileges to read CPU temps. Without it, CPU Temp shows `--` (the UI explicitly shows "Admin Required").
-  - **WinTmp Version:** Pinned to `1.0.0`. Newer releases (1.1.x+) have a `RAMSPDToolkit-NDD.dll` dependency issue on some systems that causes WinTmp to fail to load.
-  - **Antivirus Flags:** `WinTmp` uses the `WinRing0` driver, which Windows Defender often flags as a vulnerable driver (CVE-2020-14979). For development, a folder exclusion is required.
-  - **Fallback:** If WinTmp cannot read the CPU die (e.g., sensor unavailable), the engine falls back to the Windows ACPI thermal zone via WMI. The fallback typically reads 15-20°C lower than the actual CPU die.
-- **NVIDIA Optimus Routing:** On hybrid laptops (e.g., ASUS TUF), Windows silently routes standard OpenGL/DirectX workloads to the iGPU to save battery. This causes the dGPU utilization to show `0%` in the app. Users must force the dGPU via Windows Graphics Settings for specific `.exe` files.
-- **Laptop Fan Speeds:** On almost all laptops, physical fans are controlled by the motherboard's Embedded Controller (EC). `pynvml` will correctly return `N/A` for laptop dGPU fans.
-- **Disk Space Scope:** The engine only monitors the primary root partition (`/` on Linux, `C:\` on Windows).
-- **Notification Persistence:** Notifications are session-only. Restarting the app clears the feed (SQLite persistence planned for v1.3.x).
-
----
 
 ## 🏗️ Project Layout
 
 ```text
 telemetry-engine/
-├── cli/                       # CLI Application (Phase 1)
+├── cli/                         # CLI Application
 │   ├── __init__.py
-│   ├── dashboard.py           # Pure UI rendering (rich Tables, ProgressBars)
-│   ├── data_collector.py      # Data layer orchestrator (gather_snapshots)
-│   └── formatters.py          # Unit conversion and string formatting
-├── engine/                    # Core Hardware Engine
+│   ├── dashboard.py             # Pure UI rendering (rich Tables, ProgressBars)
+│   ├── data_collector.py        # Data layer orchestrator (gather_snapshots)
+│   └── formatters.py            # Unit conversion and string formatting
+├── engine/                      # Cross-Platform Hardware Abstraction Layer
 │   ├── __init__.py
-│   ├── base_sampler.py        # Abstract Base Class (HAL contract)
-│   ├── models.py              # Dataclasses for strict type enforcement
-│   ├── logger.py              # Rotating file logger configuration
-│   ├── linux_*.py             # Linux-specific /proc and /sys parsers
-│   ├── linux_sampler.py       # Linux adapter and unified error boundary
-│   ├── psutil_sampler.py      # Universal cross-platform fallback driver
-│   └── universal_impl/        # Windows/macOS implementation modules
+│   ├── base_sampler.py          # Abstract Base Class (HAL contract)
+│   ├── models.py                # Dataclasses for strict type enforcement
+│   ├── logger.py                # Rotating file logger configuration
+│   ├── linux_*.py               # Linux-specific /proc and /sys parsers
+│   ├── linux_sampler.py         # Linux adapter and unified error boundary
+│   ├── psutil_sampler.py        # Universal platform collector driver
+│   └── universal_impl/          # Windows syspulse adapter modules
 │       ├── universal_cpu.py
 │       ├── universal_memory.py
 │       ├── universal_battery.py
 │       ├── universal_thermal.py
 │       ├── universal_disk.py
 │       └── universal_network.py
-├── ui/                        # PySide6 GUI Application (Phase 2)
-│   ├── data/                  # Background QThread workers
+├── syspulse/                    # Zero-Dependency Windows Native Telemetry Engine
+│   ├── __init__.py
+│   ├── utils.py                 # Cached WinDLL loader & WinHandle context manager
+│   ├── hardware.py              # DXGI COM GPU enumeration & native Registry discovery
+│   ├── cpu.py                   # GetSystemTimes, CallNtPowerInformation & PDH clocks
+│   ├── memory.py                # GlobalMemoryStatusEx virtual memory telemetry
+│   ├── battery.py               # PowrProf live wattage & SetupAPI battery health/specs
+│   ├── disk.py                  # GetDiskFreeSpaceExW capacity & volume enumeration
+│   ├── disk_io.py               # PDH wildcard LogicalDisk I/O throughput
+│   ├── gpu.py                   # PDH GPU engines/VRAM, ACPI thermal zones & nvml.dll
+│   ├── network.py               # Unified NetworkMonitor with async ping & address threads
+│   ├── net_interfaces.py        # GetIfTable2 physical NIC enumeration & throughput
+│   ├── net_ping.py              # IcmpSendEcho latency, jitter & packet loss monitor
+│   ├── net_address.py           # GetAdaptersAddresses & SendARP IP/MAC resolution
+│   ├── net_ssid.py              # WlanQueryInterface Wi-Fi SSID & signal strength
+│   ├── net_types.py             # Win32 networking & WLAN ctypes structures
+│   └── pci_vendors.json         # PCI Vendor ID lookup table
+├── ui/                          # Telemetry Mission Control (PySide6 GUI)
+│   ├── data/                    # Background QThread workers
 │   │   ├── cpu_worker.py
 │   │   ├── memory_worker.py
+│   │   ├── battery_worker.py
 │   │   ├── gpu_worker.py
 │   │   ├── disk_worker.py
 │   │   ├── network_worker.py
-│   │   ├── dashboard_worker.py
-│   │   └── notification_worker.py   # Alert engine (strikes, cooldowns, resolution)
-│   ├── models/                # Shared dataclasses
-│   │   ├── notification.py    # AlertId, AlertSource, AlertSeverity, Notification
-│   │   └── get_sampler.py     # Platform-aware sampler factory
-│   ├── pages/                 # UI Pages
+│   │   └── dashboard_worker.py
+│   ├── models/                  # Shared dataclasses & sampler factory
+│   │   ├── worker_return_models.py
+│   │   └── get_sampler.py
+│   ├── pages/                   # UI Pages
 │   │   ├── dashboard_page.py
 │   │   ├── cpu_page.py
 │   │   ├── memory_page.py
+│   │   ├── battery_page.py
 │   │   ├── gpu_page.py
 │   │   ├── disk_page.py
-│   │   ├── network_page.py
-│   │   └── notification_page.py     # Live alert feed
-│   ├── widgets/               # Reusable components
-│   │   ├── live_graph.py      # PyQtGraph wrapper with theme-aware redraws
-│   │   ├── stat_card.py       # Standard key-value card
-│   │   ├── dashboard_card.py  # Hero-value card with progress bar
-│   │   └── notification_card.py     # Single alert card with severity borders
-│   ├── theme.py               # Global QSS stylesheets and color proxy
-│   ├── personalization.py     # 5-color ThemePack singleton + monogram helpers
-│   ├── sidebar.py             # Navigation bar with theme swatch previews
-│   ├── launchpad_panel.py     # Home page guide, roadmap, admin status
-│   └── identity_panel.py      # Home page hardware specs card
-├── tests/                     # 205+ Pytest unit tests
-├── app.manifest               # UAC Admin elevation for Nuitka compilation
-├── benchmark.py               # Automated performance profiler
-├── gui.py                     # GUI Entry point
-├── main.py                    # CLI Entry point
-├── README.md              
-└── requirements.txt       
+│   │   └── network_page.py
+│   ├── widgets/                 # Reusable components
+│   │   ├── live_graph.py        # PyQtGraph wrapper with theme-aware redraws
+│   │   ├── stat_card.py         # Standard key-value card
+│   │   └── dashboard_card.py    # Interactive summary card with QPainter sparklines
+│   ├── theme.py                 # Global QSS stylesheets, scrollbars & color proxy
+│   ├── personalization.py       # 5-color ThemePack singleton + monogram helpers
+│   ├── sidebar.py               # Navigation bar with theme swatch previews
+│   ├── launchpad_panel.py       # Home page guide, roadmap & native engine status
+│   ├── identity_panel.py        # Home page hardware specs card
+│   └── system_probe.py          # Zero-dependency Win32 system profile probe
+├── screenshots/                 # Telemetry Mission Control Gallery (ss1.png – ss9.png)
+├── benchmark.py                 # Automated performance profiler
+├── gui.py                       # GUI Entry point
+├── main.py                      # CLI Entry point
+├── README.md
+└── requirements.txt
 ```
 
 ---
 
-## 🖥️ Expected Output (GUI Architecture)
+## 🖥️ Expected Output (Telemetry Mission Control)
 
-The GUI features a persistent left sidebar for navigation, dynamic Theme Packs, and **8 fully functional pages**:
-*   **Home**: User greeting, WinTmp Admin status, hardware specs, an interactive "About & System Guide" (explaining graphs, `--` values, limitations), a roadmap, and developer links.
-*   **Dashboard**: A 3x2 grid of `DashboardCard`s showing live CPU, Memory, GPU, Battery, Disk, and Network telemetry, featuring word-wrap for long hardware names.
-*   **CPU**: Two 60FPS `LiveGraph`s (Utilization & Frequency) and two `StatCard`s (Processor Info & Live Metrics with Max Temp tracking).
-*   **Memory**: Two `LiveGraph`s (Utilization & Allocation) and two `StatCard`s (Overview & Details).
-*   **GPU**: Two 60FPS `LiveGraph`s (Temperature & Utilization) and dynamic multi-GPU `StatCard`s.
-*   **Disk**: Two 60FPS `LiveGraph`s (Read & Write speeds) and two `StatCard`s (Storage Space & Live I/O).
-*   **Network**: Two 60FPS `LiveGraph`s (Download & Upload speed) with dynamic Y-axis scaling, and three `StatCard`s (Connection, Live Traffic, Link Quality).
-*   **Notifications**: A scrollable alert feed with `[SOURCE]` tags, severity color-coded left borders, timestamps, and auto-resolved cards. Includes an empty state ("All clear.") and a "Clear Resolved" button.
+**Telemetry Mission Control** launches as a responsive dark-mode interface with a persistent left sidebar, dynamic 5-Color Theme Packs, and **7 dedicated telemetry pages** (plus dual-adapter GPU switching):
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="screenshots/ss1.png"><img src="screenshots/ss1.png" width="280" alt="Home & Launchpad"/></a><br/>
+      <sub><b>1. Home & Launchpad</b><br/>Native engine status, specs & system guide</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="screenshots/ss2.png"><img src="screenshots/ss2.png" width="280" alt="Telemetry Mission Control Dashboard"/></a><br/>
+      <sub><b>2. Mission Control Dashboard</b><br/>Sparkline cards & iGPU ⇄ dGPU toggle</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="screenshots/ss3.png"><img src="screenshots/ss3.png" width="280" alt="CPU Telemetry"/></a><br/>
+      <sub><b>3. CPU Telemetry</b><br/>60FPS load, Turbo clocks & session peak temp</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="screenshots/ss4.png"><img src="screenshots/ss4.png" width="280" alt="Battery Telemetry"/></a><br/>
+      <sub><b>4. Battery & Power Rate</b><br/>Charge %, live wattage (W) & wear health</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="screenshots/ss5.png"><img src="screenshots/ss5.png" width="280" alt="Memory Telemetry"/></a><br/>
+      <sub><b>5. Memory Telemetry</b><br/>Real-time utilization & GB allocation</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="screenshots/ss6.png"><img src="screenshots/ss6.png" width="280" alt="Discrete GPU Telemetry"/></a><br/>
+      <sub><b>6. GPU Telemetry (dGPU)</b><br/>NVIDIA RTX 4050 temp, clocks, power & VRAM</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="screenshots/ss7.png"><img src="screenshots/ss7.png" width="280" alt="Integrated GPU Telemetry"/></a><br/>
+      <sub><b>7. GPU Telemetry (iGPU)</b><br/>AMD Radeon iGPU load, VRAM & firmware badges</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="screenshots/ss8.png"><img src="screenshots/ss8.png" width="280" alt="Disk I/O Telemetry"/></a><br/>
+      <sub><b>8. Multi-Drive Disk I/O</b><br/>Drive selector, capacity & live read/write</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="screenshots/ss9.png"><img src="screenshots/ss9.png" width="280" alt="Network & Link Quality"/></a><br/>
+      <sub><b>9. Network & Link Quality</b><br/>SSID, signal %, IP/MAC, ping, jitter & loss</sub>
+    </td>
+  </tr>
+</table>
+
+*(Click any thumbnail above to view full-resolution.)*
 
 ---
 
 ## 🖥️ Expected Output (CLI - Windows)
 
-When running on Windows, the engine uses the Universal HAL:
+When running on Windows, the CLI uses the native zero-dependency `syspulse` backend with no Administrator privileges required:
 ```text
  SYSTEM & HARDWARE                     I/O & NETWORK                 
  ─────────────────────────────         ───────────────────────────── 
- Engine Mode:  Windows (psutil)                                      
- Admin Mode:   No (CPU Temps Blocked)  DISK SPACE                    
-                                         Total:      475.82 GB        
- CPU & MEMORY                            Used:       20.3% (96.7 GB)  
- CPU Usage:  ██████░░░░░░░░░░░ 77.8%      Free:       379.12 GB        
- Memory:     ███████░░░░░░░░░░ 74.1%                                  
-                                       DISK I/O                      
- BATTERY                                 PhysicalDrive0:              
- Status:     Charging                      Read:  0.0 B/s            
- Capacity:   ████████████████ 80%           Write: 311.35 KB/s        
- Power:      N/A                                                     
- Time Est:   Wall Power (AC)           NETWORK                       
-                                         WiFi: CONNECTED             
- THERMAL & GPU                             ↓ / ↑: 0.80 Kbps | 0.80 Kbps
- CPU:        AMD Ryzen 7 170 (3194 MHz)                                
- Motherboard:ASUSTeK COMPUTER INC. FA607NUQ                               
- iGPU:       AMD Radeon(TM) Graphics                                   
- CPU Temp:   Admin privileges required for CPU Temp
- GPU [0]:    NVIDIA GeForce RTX 4050 Laptop GPU
-   54°C | 0% | 14.38W                     
+ Engine Mode:  Windows Native (syspulse)                             
+                                       DISK SPACE                    
+ CPU & MEMORY                            Total:      475.82 GB        
+ CPU Usage:  ██████░░░░░░░░░░░ 77.8%     Used:       20.3% (96.7 GB)  
+ Memory:     ███████░░░░░░░░░░ 74.1%     Free:       379.12 GB        
+                                                                     
+ BATTERY                               DISK I/O                      
+ Status:     Charging                    C::                         
+ Capacity:   ████████████████ 80%          Read:  0.0 B/s            
+ Power:      24.50 W                       Write: 311.35 KB/s        
+ Time Est:   Wall Power (AC)                                         
+                                       NETWORK                       
+ THERMAL & GPU                           Wi-Fi: CONNECTED            
+ CPU:        AMD Ryzen 7 170 (3194 MHz)    ↓ / ↑: 0.80 Kbps | 0.80 Kbps
+ Motherboard:ASUSTeK COMPUTER INC. FA607NUQ                          
+ iGPU:       AMD Radeon(TM) Graphics                                 
+ CPU Temp:   58.0°C (Max: 64.0°C)                                    
+ GPU:    NVIDIA GeForce RTX 4050 Laptop GPU                      
+   54°C | 0% | 14.38W                                                
 ```
+
+## 🧪 Testing Status (`0` Active Tests — Scheduled for `v2.1`)
+
+Following the complete architectural rewrite from third-party libraries (`psutil`, `wmi`, `pynvml`, `WinTmp`, `winreg`) to the pure `ctypes` **`syspulse`** engine in **`v2.0`**, the legacy mock suite has been retired (`0` active tests).
+
+A brand-new test suite targeting `syspulse` is planned for **`v2.1.0`**, covering:
+- **`ctypes` Struct & ABI Alignment:** Validating Win32/PDH/DXGI/WLAN structure byte offsets (`ctypes.sizeof`) against Windows SDK definitions.
+- **Native DLL Mocking:** Simulating `kernel32`, `powrprof`, `pdh`, `setupapi`, `iphlpapi`, `wlanapi`, `dxgi`, and `nvml` return codes, sentinel masks (`0xFFFFFFFF`, `0x80000000`), and USB/GPU hotplug transitions.
+- **Worker & Lifecycle Verification:** Testing `QThread` buffer draining, `WinHandle` cleanup, and `closeEvent()` resource teardown without deadlocks.
 
 ---
 
-## 🧪 Testing Suite Matrix
+## ⚡ Performance Architecture (`syspulse` Native Engine)
 
-The suite isolates production code behavior by injecting dynamically generated temporary file systems (`tmp_path`), mocking `subprocess.run` for sensors, mocking `pynvml` for GPU telemetry, mocking `wmi` for battery health, and mocking `time.monotonic` for delta math.
+Replacing COM/WMI wrappers (`wmi`) and external drivers (`WinTmp`) with cached `WinDLL` bindings and single-pass PDH queries drastically reduces startup and polling overhead:
 
-```bash
-pytest -v
-```
+| Subsystem | Native Win32 / PDH Mechanism | Threading & Execution Model |
+| :--- | :--- | :--- |
+| **CPU & Live Clocks** | `GetSystemTimes` + `PdhCollectQueryData` (`% Processor Performance`) | Polled at **4 Hz** (`0.25s`) on background `CpuWorker` `QThread`. |
+| **Memory & Disk Space** | `GlobalMemoryStatusEx` + `GetDiskFreeSpaceExW` | Direct kernel struct reads; space cached at **1 Hz** per volume. |
+| **Disk I/O** | `PdhGetFormattedCounterArrayW` (`\LogicalDisk(*)`) | Single wildcard PDH query across all volumes with hotplug resilience. |
+| **Battery & Health** | `CallNtPowerInformation` (Level `5`) + cached `SetupDi` `DeviceIoControl` | Static battery specs cached at boot; live wattage polled via `powrprof`. |
+| **GPU & Thermal Zones** | DXGI COM + `PdhCollectQueryData` (`\GPU Engine`, `\Thermal Zone`) + `nvml.dll` | Single PDH pass for all GPUs & ACPI temps; 3s Eco ⇄ Standard hot-swap probe. |
+| **Network, Ping & Wi-Fi** | `GetIfTable2` + async `IcmpSendEcho` + event-driven `SendARP` / `WlanQueryInterface` | ICMP & ARP/WLAN run on isolated daemon threads so `snapshot()` never blocks. |
 
-### Coverage Blueprint (205+ Passing Tests)
-
-- **Mathematical Accuracy:** Verifies unit conversion paths and time delta operations for both Linux `/proc` and `psutil`.
-- **Hardware Mocking (Linux):** Simulates `lm-sensors`, `pynvml`, `/proc/diskstats`, and `/proc/net/dev` across various hardware profiles.
-- **Hardware Mocking (Windows):** Simulates WMI battery health queries, WinTmp Admin restrictions, and Registry reads (`winreg`).
-- **Robustness Checks:** Forces edge situations including blank tracking paths, zero core totals, desktop fallbacks, bad integer parsing, and partition filtering.
-- **Fault Tolerance:** Verifies that missing tools, malformed data, and hot-unplugged interfaces return `None` or throw expected exceptions, which the Collector safely catches.
-- **Threading:** Tests the `TelemetryWorker` thread start, stop, and buffer draining to ensure clean shutdowns without deadlocks.
-- **Universal Edge Cases:** 30 dedicated tests for Windows modules covering WMI crashes, NVML loss mid-session, loopback filtering, and permission errors.
-
----
-
-### Optimization Results (Windows Fallback)
-
-| Sampler | Cold Start / First Tick | Steady State | Notes |
-| :--- | :--- | :--- | :--- |
-| CPU | 0.78 ms | 0.78 ms | `psutil.cpu_percent` |
-| Memory | 0.10 ms | 0.10 ms | `psutil.virtual_memory` |
-| Disk Space | 0.10 ms | 0.10 ms | `psutil.disk_usage` |
-| Disk I/O | 0.15 ms | 0.15 ms | `psutil.disk_io_counters` |
-| **Network** | **36.7 ms** | **36.7 ms** | Slow due to enumerating all Windows virtual adapters. Handled safely by the background thread. |
-| **Thermal** | **~1585 ms** | **~3.6 ms** | WinTmp cold start. Cached by the background thread. |
-| **Notification Worker** | **~2 ms** | **~2 ms** | Full sweep of all samplers at 3s cadence. Uses ~0.16% of one CPU core. |
-
-*(Note: The 3.8ms target was for synchronous execution. Because hardware polling runs in isolated background `QThreads` in the GUI, latencies up to 500ms have zero impact on UI frame rate).*
+*(Because all hardware polling runs on isolated background `QThread`s and daemon threads, Telemetry Mission Control maintains a locked **60 FPS** graph refresh rate at all times.)*
 
 ---
 
@@ -223,16 +286,5 @@ pytest -v
 
 Created by **Tharana Nimsara**
 
-- **GitHub**: [https://github.com/Tharana-dev](https://github.com/Tharana-dev)
-- **Website**: [https://tharana-dev.vercel.app/](https://tharana-dev.vercel.app/)
-```
-
-### Summary of Updates:
-
-1. **Version History** — Added `v1.2.x` milestone
-2. **Key Features** — Split into 3 sub-sections now: Backend, GUI, and the new **Notification Engine** (with strike system, cooldowns, auto-resolution, severity tiers)
-3. **Known Limitations** — Added a note about session-only notification storage
-4. **Project Layout** — Added `ui/models/`, all new workers, `notification_page.py`, and `notification_card.py`
-5. **Expected GUI Output** — Now 8 pages (added Notifications)
-6. **Performance Table** — Added a row for the `NotificationWorker` (~2ms per cycle, ~0.16% of one core)
-7. **Theme Pack System** — Renamed "Dynamic Theming Engine" to "5-Color Theme Pack System" to reflect the new architecture
+- **GitHub**: [https://github.com](https://github.com)
+- **Website**: [https://vercel.app](https://vercel.app)
