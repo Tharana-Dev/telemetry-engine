@@ -21,6 +21,7 @@ The project features two frontends:
 | `v1.1.x` | UI Architecture | Complete PySide6 GUI overhaul. Functional pages, `LiveGraph`s, `StatCard`s, dual-timer data fetching. |
 | `v1.2.x` | Theme Packs | 5-color Theme Pack system replacing single-accent theming. |
 | `v2.0.0` | **Zero-Dependency `syspulse` & Telemetry Mission Control** | **Replaced all third-party Windows telemetry libraries (`psutil`, `wmi`, `pynvml`, `WinTmp`, `winreg`) with pure `ctypes` Win32/PDH/DXGI/WLAN/NVML bindings (`syspulse/`). Eliminated all UAC Admin requirements. Upgraded the GUI to Telemetry Mission Control with interactive sparkline cards, iGPU/dGPU hot-swap, Wi-Fi SSID/signal & IP/MAC discovery, ICMP link quality, and multi-drive/adapter selectors.** |
+| `v3.0.0` | **Tactical Gaming & Desktop HUD Overlay (`hud/`)** | **Added a 60 FPS frameless Win32 desktop companion and AAA click-through game overlay (`hud.py`) featuring 3 procedural vector skins (`OperatorSkin`, `CyberPetSkin`, `ReconDroneSkin`), synthesized in-memory PCM audio (`winsound`), global `Ctrl+Alt+P` click-through locking (`WS_EX_TRANSPARENT`), iGPU/dGPU split telemetry, and auto-expanding critical alert callouts.** |
 
 ## 🖥️ Platform Support
 
@@ -71,6 +72,22 @@ The project features two frontends:
 - **Multi-GPU, Multi-Drive & Multi-Adapter Selectors:** Theme-aware `QComboBox` selectors on the GPU, Disk, and Network pages backed by independent 60-second rolling history buffers for instant switching, plus 1-second rolling I/O averaging on Disk to capture sub-second NVMe bursts.
 - **5-Color Theme Pack System:** The `Personalization` singleton broadcasts `theme_changed` signals when selecting a theme from the sidebar, instantly recoloring every SVG, graph pen, QSS stylesheet, and scrollbar across the app.
 - **Clean Multi-Page & Handle Teardown:** Graph widgets are bound to class scope to avoid PySide6 C++ GC crashes, while `WelcomeWindow.closeEvent()` shuts down all page workers and closes underlying PDH/NVML/ICMP handles cleanly.
+
+## 🎮 Tactical Desktop & Gaming HUD Overlay (`v3.0`)
+
+Launched via `python hud.py`, the **Tactical Overlay HUD** provides an always-on-top, zero-clutter desktop companion and in-game hardware monitor backed by the zero-dependency `syspulse` engine.
+
+### Core Capabilities
+- **Startup Boot Splash (`StartupSplash`):** Displays a frameless dark-mode initialization card that probes live host, CPU, RAM, and active network adapter details via `GetData().collect()` before smoothly revealing the HUD.
+- **3 Pluggable Procedural Vector Skins (`QPainter` at 60 FPS):**
+  - **Cyber Operator (`OperatorSkin`):** Stylized netrunner bust with cursor-tracking AR visor optics, breathing kinematics, and nod/visor-scan emotes.
+  - **CyberPet (`CyberPetSkin`):** Organic floating cyber-companion with squash-and-stretch physics, cursor eye tracking, animated sweat drops under load, and wave/boop interactions.
+  - **Recon Drone (`ReconDroneSkin`):** Stealth quad-rotor drone with banking physics, counter-rotating gimbal reticles, laser scan cones, thermal exhaust particles, and a live CPU load progress bar.
+- **AAA Click-Through Game Mode (`Ctrl + Alt + P`):** Registers a system-wide Win32 hotkey (`RegisterHotKey`) that toggles `WS_EX_LAYERED | WS_EX_TRANSPARENT` window styles (`SetWindowLongW`) and pins the HUD to the top-right corner—allowing mouse clicks to pass straight through to full-screen or borderless games.
+- **Zero-Asset Synthesized Audio Engine (`hud/audio.py`):** Generates 16-bit mono PCM WAV effects in memory (`sine`, `square`, and `triangle` oscillators with swell/decay envelopes) and plays them asynchronously via daemon threads (`winsound.SND_MEMORY`).
+- **Smart Alert Callouts & Auto-Expand:** Monitors `CPU`, `iGPU`, `dGPU`, `RAM` (`> 85%`), and network connectivity at **4 Hz** on an isolated `QThread`. When a threshold is breached or connectivity drops, the HUD fires a double-beep alert chime, auto-expands for 4 seconds, and isolates the single highest-usage metric in a crimson alert banner.
+- **Seamless Mission Control Integration:** Right-clicking the HUD opens a themed context menu to trigger skin emotes, switch skins, toggle Game Lock, or launch the full **Telemetry Mission Control** dashboard (`gui.py`) within the same `QApplication` event loop.
+
 
 ## ⚠️ Known Limitations & Hardware/Firmware Constraints
 
@@ -170,7 +187,17 @@ telemetry-engine/
 ├── main.py                      # CLI Entry point
 ├── README.md
 └── requirements.txt
-```
+├── hud/                         # Tactical Desktop & Gaming Overlay HUD (v3.0)
+│   ├── __init__.py
+│   ├── audio.py                 # In-memory 16-bit PCM WAV synthesizer & async playback
+│   ├── hud_window.py            # Frameless Win32 host window, click-through & global hotkey
+│   ├── skin_base.py             # BaseSkin strategy interface & TelemetryState model
+│   ├── operator_skin.py         # Cyber Operator vector skin with AR visor tracking
+│   ├── pet_skin.py              # CyberPet procedural companion skin
+│   ├── drone_skin.py            # Recon Drone tactical skin with gimbal & scan cone
+│   └── telemetry_worker.py      # 4 Hz background QThread polling syspulse sensors
+├── hud.py                       # HUD Entry point with StartupSplash boot screen
+
 
 ---
 
